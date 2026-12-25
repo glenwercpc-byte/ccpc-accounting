@@ -74,12 +74,16 @@ const h=(a,b,t='h2')=>`<${t}>${a} <small>${b}</small></${t}>`;
 
 /* 통신: 읽기는 JSONP, 쓰기는 no-cors POST 후 op 번호로 결과 확인 */
 const wait=t=>new Promise(r=>setTimeout(r,t));
-function jsonp(action,params={}){
+async function jsonp(action,params={}){
   if(window.DEMO)return window.DEMO.get({action,...params});
-  if(!API_URL)return Promise.reject(new Error('index.html의 API_URL을 설정해 주세요.'));
+  if(!API_URL)throw new Error('index.html의 API_URL을 설정해 주세요.');
+  // 읽기 요청이 가끔 멈추므로 15초 안에 답이 없으면 다시 보냅니다. (읽기만 하므로 여러 번 보내도 안전)
+  for(let i=0;;i++){try{return await once(action,params,i<2?15000:45000)}catch(e){if(!e.retry||i>=2)throw e}}}
+function once(action,params,ms){
+  const lost=t=>Object.assign(new Error(t),{retry:true});
   return new Promise((ok,no)=>{const cb='cb_'+uid().replace(/-/g,''),s=document.createElement('script');
-    const end=()=>{clearTimeout(t);delete window[cb];s.remove()},t=setTimeout(()=>{end();window[cb]=()=>{};no(new Error('응답이 늦습니다. 다시 시도해 주세요. Timed out'))},45000);
-    window[cb]=d=>{end();d.ok?ok(d.data):no(new Error(d.error))};s.onerror=()=>{end();no(new Error('연결하지 못했습니다. Network error'))};
+    const end=()=>{clearTimeout(t);delete window[cb];s.remove()},t=setTimeout(()=>{end();window[cb]=()=>{};no(lost('응답이 늦습니다. 다시 시도해 주세요. Timed out'))},ms);
+    window[cb]=d=>{end();d.ok?ok(d.data):no(new Error(d.error))};s.onerror=()=>{end();no(lost('연결하지 못했습니다. Network error'))};
     s.src=API_URL+'?'+new URLSearchParams({action,...params,callback:cb,_t:Date.now()});document.body.append(s)})}
 async function post(action,body){
   if(window.DEMO)return window.DEMO.post({action,...body});
@@ -144,13 +148,17 @@ async function vNew(){
     const same=JSON.stringify(v);if(!vNew.key||vNew.same!==same){vNew.key=uid();vNew.same=same}
     const keys=store.get('keys',[]);if(!keys.includes(vNew.key))store.set('keys',[vNew.key,...keys].slice(0,20));if(window.DEMO)(window.DEMO.keys??=[]).push(vNew.key);
     const r=await post('submit',{...v,amount:num(v.amount),key:vNew.key,files,signature});
-    vNew.key='';store.set('me',v.claimant);store.set('mail',v.claimant_email);$('form').remove();draft=null;await vNew();
-    say(`${r.req_id} 접수되었습니다. `+(r.warning?`승인자에게 알림을 보내지 못했습니다. 교회 사무실에 알려 주세요. Notification failed: ${r.warning}`:`${r.next}님에게 승인 요청을 보냈습니다. Submitted.`),!!r.warning);
-    if(!r.warning)$('msg').scrollIntoView({block:'center'})})};
-  const keys=window.DEMO?window.DEMO.keys||[]:store.get('keys',[]);if(!keys.length)return;
-  const list=await jsonp('mine',{keys:keys.join(',')});if(!$('mine')||!list.length)return;
-  $('mine').innerHTML=`${h('내 신청','My Requests')}<div class="scroll"><table><thead><tr><th>번호 <small>No.</small></th><th>내역 <small>Description</small></th><th class="n">금액 <small>Amount</small></th><th>상태 <small>Status</small></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${esc(r.req_id)}</td><td>${esc(r.description)}${r.reject_reason?`<br><b class="red">${esc(r.reject_reason)}</b>`:''}</td><td class="n">${m(r.amount)}</td><td>${st(r.status)}${r.status==='반려'?`<br><button type="button" data-re="${i}">고쳐서 다시 신청 <small>Resubmit</small></button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
-  $('mine').onclick=e=>{const b=e.target.closest('[data-re]');if(!b)return;const r=list[b.dataset.re];F.forEach(k=>$(k).value=r[k]??'');live();$('form').scrollIntoView();say('내용을 고치고 영수증과 서명을 다시 넣어 주세요. Edit, then re-attach receipts and sign.')}}
+    vNew.key='';store.set('me',v.claimant);store.set('mail',v.claimant_email);$('form').remove();draft=null;
+    // 접수된 것이 확인되면 다른 요청을 기다리지 않고 바로 알려 줍니다.
+    main.innerHTML=`<h2>${esc(r.req_id)} 접수되었습니다. <small>Submitted</small></h2><p id="msg" class="${r.warning?'red':''}" style="margin-top:8px">${r.warning?'승인자에게 알림을 보내지 못했습니다. 교회 사무실에 알려 주세요. Notification failed: '+esc(r.warning):esc(r.next)+'님에게 승인 요청을 보냈습니다. Approval request sent.'}</p><div class="row"><button class="p" id="more">새 신청 <small>New request</small></button></div><section class="sec" id="mine"></section>`;
+    $('more').onclick=()=>go('new');scrollTo(0,0);loadMine()})};
+  loadMine()}
+async function loadMine(){
+  const keys=window.DEMO?window.DEMO.keys||[]:store.get('keys',[]),box=$('mine');if(!keys.length||!box)return;
+  let list;try{list=await jsonp('mine',{keys:keys.join(',')})}catch{if(box.isConnected){box.innerHTML=`${h('내 신청','My Requests')}<p style="margin-top:8px">목록을 불러오지 못했습니다. 신청에는 영향이 없습니다. Could not load the list.</p><div class="row"><button type="button" id="rl">다시 시도 <small>Retry</small></button></div>`;$('rl').onclick=loadMine}return}
+  if(!box.isConnected||!list.length)return;
+  box.innerHTML=`${h('내 신청','My Requests')}<div class="scroll"><table><thead><tr><th>번호 <small>No.</small></th><th>내역 <small>Description</small></th><th class="n">금액 <small>Amount</small></th><th>상태 <small>Status</small></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${esc(r.req_id)}</td><td>${esc(r.description)}${r.reject_reason?`<br><b class="red">${esc(r.reject_reason)}</b>`:''}</td><td class="n">${m(r.amount)}</td><td>${st(r.status)}${r.status==='반려'?`<br><button type="button" data-re="${i}">고쳐서 다시 신청 <small>Resubmit</small></button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+  box.onclick=async e=>{const b=e.target.closest('[data-re]');if(!b||busy)return;const r=list[b.dataset.re];if($('form'))$('form').remove();draft=Object.fromEntries(F.map(k=>[k,r[k]??'']));await go('new');say('내용을 고치고 영수증과 서명을 다시 넣어 주세요. Edit, then re-attach receipts and sign.');scrollTo(0,0)}}
 async function readFiles(fs){if(fs.length>5)throw new Error('영수증은 5개까지 첨부할 수 있습니다. Up to 5 files');
   const url=f=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
   return Promise.all(fs.map(async f=>{if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>5e6)throw new Error(f.name+': PDF는 5MB까지입니다. Max 5MB');return{data:(await url(f)).replace(/^data:[^;,]*/,'data:application/pdf')}}
