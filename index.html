@@ -49,11 +49,13 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 .msg{min-height:26px;margin-top:10px;font-weight:500}
 .img img{max-width:100%;border:1px solid var(--line);margin-top:10px;display:block}
 .sec{margin-top:36px}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}.pi{display:grid;gap:1px;width:100%;text-align:left;margin-top:8px;padding:10px 12px;white-space:normal}
+dialog{width:min(860px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:rgb(10 18 38/.6)}.din{padding:16px}
 .paper{background:#fff;color:#000;padding:24px;border:1px solid var(--line);margin-top:16px}
 .paper h2{text-align:center;font-size:26px}.paper table{table-layout:fixed;margin-top:4px}.paper td{border:1px solid #000;padding:7px;font-size:14px}.paper td.k{background:#f2f2f2;text-align:center;font-size:13px}.paper small{color:#444}.paper img{display:block;height:58px;max-width:100%;object-fit:contain;margin:auto}
-@media(max-width:680px){.two,.g{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 4px}.paper{padding:10px}.paper td{font-size:12px;padding:4px}}
+@media(max-width:680px){.side{position:static;max-height:60vh}.two,.g{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:8px 4px}.paper{padding:10px;overflow-x:auto}.paper table{min-width:560px}.paper td{font-size:12px;padding:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{header.top,.noprint{display:none!important}main{padding:0}body{background:#fff;color:#000}.paper{border:0;padding:0;margin:0}.scroll{overflow:visible}@page{size:letter;margin:.6in}table{font-size:11px}th,td{padding:4px 5px}tr{break-inside:avoid}}
+@media print{body:has(dialog[open])>:not(dialog){display:none!important}dialog[open]{position:static;width:auto;max-height:none;border:0;overflow:visible}.din{padding:0}dialog::backdrop{display:none}header.top,.noprint{display:none!important}main{padding:0}body{background:#fff;color:#000}.paper{border:0;padding:0;margin:0}.scroll{overflow:visible}@page{size:letter;margin:.6in}table{font-size:11px}th,td{padding:4px 5px}tr{break-inside:avoid}}
 </style></head><body>
 <header class="top"><div class="w"><h1>시카고 언약 장로교회 지출 신청 <small>CCPC Expense Request</small></h1>
 <nav id="nav" aria-label="메뉴 Menu"></nav></div></header>
@@ -128,24 +130,24 @@ const balHtml=(d,a,title)=>{const af=Math.round((d.budget-d.spent-d.held-a)*100)
   <dl><dt>올해 예산 <small>Budget</small></dt><dd>${m(d.budget)}</dd><dt>장부 지출 <small>Spent</small></dt><dd>${m(d.spent)}</dd><dt>승인 후 미기록 <small>Committed</small></dt><dd>${m(d.held)}</dd><dt>이번 신청 <small>This request</small></dt><dd>${m(a)}</dd></dl>${af<0?'<p class="red" style="margin-top:10px">예산 초과입니다. Over budget.</p>':''}`};
 
 let tab='new',cfg=null,token='',pin='',acct=null,sig=null,busy=false,draft=null;
-const say=(t,bad)=>{const e=$('msg');if(e){e.textContent=t;e.className='msg'+(bad?' red':'');if(bad)e.scrollIntoView({block:'nearest'})}};
+const say=(t,bad)=>{const e=$('dlg')?.open?$('dm'):$('msg');if(e){e.textContent=t;e.className='msg'+(bad?' red':'');if(bad)e.scrollIntoView({block:'nearest'})}};
 const act=async(b,f)=>{if(busy)return;busy=true;const t=b.innerHTML;b.disabled=true;b.textContent='처리 중… Working…';try{await f()}catch(e){say(e.message,1)}finally{busy=false;if(b.isConnected){b.disabled=false;b.innerHTML=t}}};
 const TABS=[['new','지출 신청','Expense Request'],['approve','승인','Approval'],['acct','회계','Accounting'],['report','월 보고','Monthly Report']];
 function nav(){$('nav').innerHTML=TABS.map(t=>`<button type="button" data-t="${t[0]}" ${t[0]===tab?'aria-current="true"':''}>${t[1]} <small>${t[2]}</small></button>`).join('')}
 $('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&!busy)go(b.dataset.t)};
-async function go(t){keep();tab=t;nav();main.innerHTML='<p>불러오는 중입니다… Loading…</p>';try{await({new:vNew,approve:vApprove,acct:vAcct,report:vReport})[t]()}catch(e){if(/로그인이 필요/.test(e.message)){pin='';return askPin(t)}if(tab===t)main.innerHTML=`<p class="red">${esc(e.message)}</p><div class="row"><button id="again">다시 시도 <small>Retry</small></button></div>`,$('again').onclick=()=>go(t)}}
+async function go(t){tab=t;closeForm();nav();main.innerHTML='<p>불러오는 중입니다… Loading…</p>';try{await({new:vNew,approve:vApprove,acct:vAcct,report:vReport})[t]()}catch(e){if(/로그인이 필요/.test(e.message)){pin='';return askPin(t)}if(tab===t)main.innerHTML=`<p class="red">${esc(e.message)}</p><div class="row"><button id="again">다시 시도 <small>Retry</small></button></div>`,$('again').onclick=()=>go(t)}}
 window.APP={open(t){token=t;go('approve')},go,get draft(){keep();return draft},set draft(d){draft=d}};
 
 /* ── 신청 ── */
 const F=['code','amount','claimant','claimant_email','pay_to','description','over_reason'];
 function keep(){if($('form'))draft=Object.fromEntries(F.map(k=>[k,$(k).value]))}
 async function vNew(){
-  cfg=await jsonp('config');if(tab!=='new')return;const d=draft||{claimant:store.get('me',''),claimant_email:''};
-  main.innerHTML=`<div class="two"><form id="form" novalidate>${h('지출 신청서','Expense Request')}<p class="sub">${cfg.year}년 예산 <span>${cfg.year} budget</span></p><div class="g">
+  cfg=await jsonp('config');if(tab!=='new')return;const d=draft||{},again=!!draft;draft=null; // 열 때마다 빈 신청서. 반려된 신청을 고칠 때만 내용을 채웁니다.
+  main.innerHTML=`<div class="two"><form id="form" novalidate autocomplete="off">${h('지출 신청서','Expense Request')}<p class="sub">${cfg.year}년 예산 <span>${cfg.year} budget</span></p><div class="g">
   <label class="f"><span>청구부서 <small>Department</small></span><select id="code"><option value="">선택하세요 Select</option>${cfg.depts.map(a=>`<option value="${esc(a.code)}">${esc(a.ko)} ${esc(a.en)} (${esc(a.code)})</option>`).join('')}</select></label>
   <label><span>청구금액 <small>Amount ($)</small></span><span class="usd"><input id="amount" inputmode="decimal" placeholder="0.00"></span></label>
   <label><span>청구인 <small>Claimant</small></span><input id="claimant" autocomplete="name"></label>
-  <label><span>PAY To <small>수표 받는 사람</small></span><input id="pay_to" placeholder="비우면 청구인 Same as claimant"></label>
+  <label><span>PAY To <small>수표 받는 사람, 영어 이름</small></span><input id="pay_to" placeholder="English name on the check"></label>
   <label><span>이메일 <small>Email, 결과 알림용</small></span><input id="claimant_email" type="email" autocomplete="email"><span class="sub" id="mh"></span></label>
   <label class="f"><span>청구내역 <small>Description</small></span><textarea id="description" rows="3"></textarea></label>
   <div class="f"><div style="font-weight:500;font-size:15px">영수증 <small class="sub">Receipts: 사진·PDF, 5개까지</small></div><label class="fb">파일 추가 <small>Add files</small><input id="files" type="file" accept="image/*,.pdf" multiple></label><ul class="att" id="att"></ul></div>
@@ -165,11 +167,14 @@ async function vNew(){
   $('att').onclick=e=>{const b=e.target.closest('[data-del]');if(b&&!busy){att.splice(+b.dataset.del,1);showAtt()}};
   // 이름으로 교인 명부의 영어 이름과 이메일(일부 가림)을 찾아 채웁니다.
   let nameT,asked=null;const mail=$('claimant_email');mail.addEventListener('input',()=>{mail.dataset.own='1';$('mh').textContent=''});
-  const look=async()=>{if(!$('form'))return;const n=bare($('claimant').value);if(n===asked)return;asked=n;sig.eng('');sig.samples();if(!mail.dataset.own){mail.value='';$('mh').textContent=''}if(n.length<2)return;
+  const look=async()=>{if(!$('form'))return;const n=bare($('claimant').value);if(n===asked)return;asked=n;sig.eng('');sig.samples();if(!pay.dataset.own)pay.value='';if(!mail.dataset.own){mail.value='';$('mh').textContent=''}if(n.length<2)return;
     let r;try{r=await jsonp('member',{name:n})}catch{return}if(asked!==n||!$('form'))return;
-    if(r.found){sig.eng(r.eng);sig.samples();if(!mail.dataset.own&&r.email){mail.value=r.email;$('mh').textContent='교인 명부에 등록된 이메일입니다. 다른 주소를 쓰려면 고쳐 적으세요. Registered email.'}}
+    if(r.found){sig.eng(r.eng);sig.samples();if(!pay.dataset.own&&r.eng)pay.value=r.eng;if(!mail.dataset.own&&r.email){mail.value=r.email;$('mh').textContent='교인 명부에 등록된 이메일입니다. 다른 주소를 쓰려면 고쳐 적으세요. Registered email.'}}
     else if(!mail.dataset.own&&store.get('me','')===n)mail.value=store.get('mail','')};
-  if(mail.value&&!mail.value.includes('*')&&draft)mail.dataset.own='1';
+  const pay=$('pay_to');if(again&&pay.value)pay.dataset.own='1';
+  // PAY To: 청구인의 영어 이름으로 채우고, 한글로 적은 이름은 명부의 영어 이름으로 바꿉니다.
+  pay.addEventListener('input',()=>{pay.dataset.own=pay.value?'1':''});
+  pay.addEventListener('change',async()=>{const v=pay.value,n=bare(v);if(!/[가-힣]/.test(n)||n.length<2)return;try{const r=await jsonp('member',{name:n});if(r.found&&r.eng&&pay.value===v)pay.value=r.eng}catch{}});
   $('claimant').addEventListener('input',()=>{clearTimeout(nameT);nameT=setTimeout(look,600)});look();
   $('form').onsubmit=e=>{e.preventDefault();act($('send'),async()=>{const v=Object.fromEntries(F.map(k=>[k,$(k).value.trim()])),a=cfg.depts.find(x=>x.code===v.code);v.claimant=bare(v.claimant);v.pay_to=bare(v.pay_to);
     if(!a)throw new Error('청구부서를 선택해 주세요. Select a department');if(!num(v.amount))throw new Error('청구금액을 입력해 주세요. Enter the amount');if(!v.claimant)throw new Error('청구인을 입력해 주세요. Enter the claimant');
@@ -228,20 +233,15 @@ async function vAcct(note){
   const none='<p class="sub" style="margin-top:8px">없습니다. None</p>',fld=(id,k,e,v,i='')=>`<label><span>${k} <small>${e}</small></span><input id="${id}" value="${esc(v)}" ${i}></label>`;
   const pay=r=>`<article class="req">${head(r)}<div class="row">${fld('c'+r.req_id,'수표번호','Check No.',r.check_no)}${fld('p'+r.req_id,'지불금액','Paid',r.paid_amount||r.amount,'inputmode="decimal"')}${fld('m'+r.req_id,'MEMO','',r.memo||r.description.slice(0,60))}</div><div class="row"><button class="p" data-a="pay" data-i="${esc(r.req_id)}">${r.status==='지급대기'?'발행 완료 <small>Check issued</small>':'수정 저장 <small>Update</small>'}</button>${tail(r)}${r.status==='기록대기'?`<button data-a="book" data-i="${esc(r.req_id)}">수동 완료 <small>Mark recorded</small></button>`:''}<button data-a="cancel" data-i="${esc(r.req_id)}">취소 <small>Cancel</small></button></div></article>`;
   const months=Object.entries(acct.months).sort().filter(x=>x[0].startsWith(acct.year));
-  main.innerHTML=`<p id="msg" class="msg" role="status" style="margin-top:0"></p>${h('수표 발행','Checks to Issue')}${q(['지급대기']).map(pay).join('')||none}
-  <section class="sec">${h('장부 기록 대기','Awaiting QuickBooks')}<p class="sub">QuickBooks 내역을 올리면 수표번호·계정·금액으로 자동 완료됩니다. 장부에 있는데 맞지 않을 때만 수동 완료를 누르세요.</p>${q(['기록대기']).map(pay).join('')||none}</section>
+  const wait2=q(['부서승인대기','최종승인대기']);
+  main.innerHTML=`<p id="msg" class="msg" role="status" style="margin-top:0"></p><div class="two"><div>${h('수표 발행','Checks to Issue')}${q(['지급대기']).map(pay).join('')||none}
+  <section class="sec">${h('장부 기록 대기','Awaiting QuickBooks')}<p class="sub">QuickBooks 내역을 올리면 수표번호·계정·금액으로 자동 완료됩니다. 장부에 있는데 맞지 않을 때만 수동 완료를 누르세요.</p>${q(['기록대기']).map(pay).join('')||none}</section></div>
+  <aside class="bal side">${h(`승인 진행 중 ${wait2.length}건`,'Pending Approval','h3')}${wait2.length?`<input id="pf2" type="search" placeholder="부서, 이름, 번호 찾기 Search" aria-label="승인 진행 중 찾기 Search pending" style="margin-top:10px"><div id="pl">${wait2.map(r=>`<button type="button" class="pi" data-a="form" data-i="${esc(r.req_id)}"><span class="hd"><b>${esc(r.ko)}</b><b>${m(r.amount)}</b></span><span class="sub">${esc(r.req_id)} · ${esc(r.claimant)} · ${esc(r.description.slice(0,40))}</span><span class="sub">${esc(r.status)} · ${esc(r.waiting||'승인자 없음')}</span></button>`).join('')}</div>`:none}</aside></div>
   <section class="sec">${h('QuickBooks 내역 올리기','Import Ledger')}<p class="sub">엑셀(.xlsx) 또는 CSV. 파일에 있는 달은 새 내역으로 바뀌니 한 달 전체가 들어 있는 파일을 올려 주세요. Upload full months.</p><p style="margin-top:6px">올라온 달 <span class="sub">Loaded</span>: ${months.map(x=>`${x[0]} (${x[1]}줄)`).join(', ')||'없음 None'}</p><div class="row"><label><span>파일 <small>File</small></span><input id="qb" type="file" accept=".xlsx,.xls,.csv"></label></div><div id="pre"></div></section>
-  <section class="sec">${h('승인 진행 중','Pending Approval')}${q(['부서승인대기','최종승인대기']).map(r=>`<article class="req">${head(r)}<p>${st(r.status)} · ${esc(r.waiting||'승인자 없음')}</p><div class="row"><button data-a="resend" data-i="${esc(r.req_id)}">다시 알리기 <small>Remind</small></button>${tail(r)}<button data-a="cancel" data-i="${esc(r.req_id)}">취소 <small>Cancel</small></button></div></article>`).join('')||none}</section>
   <section class="sec">${h('지난 신청','History')}<div class="scroll"><table><thead><tr><th>번호 <small>No.</small></th><th>내역 <small>Description</small></th><th class="n">금액 <small>Amount</small></th><th>상태 <small>Status</small></th></tr></thead><tbody>${q(['완료','반려','취소']).map(r=>`<tr><td><button data-a="form" data-i="${esc(r.req_id)}">${esc(r.req_id)}</button></td><td>${esc(r.ko)}: ${esc(r.description)}</td><td class="n">${m(r.paid_amount||r.amount)}</td><td>${st(r.status)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  if($('pf2'))$('pf2').oninput=e=>{const v=e.target.value.trim().toLowerCase();$('pl').querySelectorAll('.pi').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(v))};
   if(note)say(note);
-  main.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const id=b.dataset.i,a=b.dataset.a;
-    if(a==='cancel'&&!$('x'+id)){b.insertAdjacentHTML('beforebegin',`<label><span>취소 사유 <small>Reason</small></span><input id="x${esc(id)}"></label>`);$('x'+id).focus();return}
-    act(b,async()=>{if(a==='form'){setTimeout(()=>vForm(id));return}let r,n;
-      if(a==='pay'){r=await post('pay',{pin,id,check_no:$('c'+id).value.trim(),paid_amount:num($('p'+id).value),memo:$('m'+id).value.trim()});n=id+' 저장했습니다. Saved.'}
-      if(a==='book'){r=await post('book',{pin,id});n=id+' 완료로 바꿨습니다. Completed.'}
-      if(a==='cancel'){r=await post('cancel',{pin,id,reason:$('x'+id).value.trim()});n=id+' 취소했습니다. Cancelled.'}
-      if(a==='resend'){r=await post('resend',{pin,id});n=id+' 알림을 보냈습니다. Reminder sent.'}
-      if(r.warning)n='알림을 보내지 못했습니다 Notification failed: '+r.warning;await vAcct(n);scrollTo(0,0)})});
+  main.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>doAct(b));
   $('qb').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('pre').innerHTML='<p>읽는 중… Reading…</p>';
     try{const x=parseQB(await sheets(f),acct.accounts),mo={};x.rows.forEach(r=>{const k=r[0].slice(0,7);(mo[k]??=[0,0]);mo[k][0]++;mo[k][1]+=r[6]});
       $('pre').innerHTML=`<div class="scroll"><table><thead><tr><th>달 <small>Month</small></th><th class="n">줄 수 <small>Lines</small></th><th class="n">합계 <small>Total</small></th></tr></thead><tbody>${Object.entries(mo).sort().map(k=>`<tr><td>${k[0]}</td><td class="n">${k[1][0]}</td><td class="n">${m(k[1][1])}</td></tr>`).join('')}</tbody></table></div>${x.bad.length?`<p class="red">계정을 알 수 없어 올릴 수 없습니다. "계정 Accounts" 탭의 aliases에 이름을 추가하세요. Unknown accounts: ${esc(x.bad.join(', '))}</p>`:`<p style="margin-top:8px">QuickBooks의 합계와 같은지 확인한 뒤 올려 주세요. Check totals first.</p><div class="row"><button class="p" id="imp">장부에 올리기 <small>Import</small></button></div>`}`;
@@ -267,18 +267,32 @@ function parseQB(list,accs){
   throw new Error('Date와 Amount 열이 있는 표를 찾지 못했습니다. No table with Date and Amount columns')}
 window.parseQB=parseQB;
 
-/* ── 종이 양식 ── */
-async function vForm(id){main.innerHTML='<p>불러오는 중입니다… Loading…</p>';let r;try{r=await jsonp('form',{pin,id})}catch(e){await vAcct();say(e.message,1);return}
+/* 회계 단추: 목록과 신청서 창에서 함께 씁니다 */
+function doAct(b){const id=b.dataset.i,a=b.dataset.a;if(busy)return;
+  if(a==='cancel'&&!$('x'+id)){b.insertAdjacentHTML('beforebegin',`<label><span>취소 사유 <small>Reason</small></span><input id="x${esc(id)}"></label>`);$('x'+id).focus();return}
+  act(b,async()=>{if(a==='form')return vForm(id);let r,n;
+    if(a==='pay'){r=await post('pay',{pin,id,check_no:$('c'+id).value.trim(),paid_amount:num($('p'+id).value),memo:$('m'+id).value.trim()});n=id+' 저장했습니다. Saved.'}
+    if(a==='book'){r=await post('book',{pin,id});n=id+' 완료로 바꿨습니다. Completed.'}
+    if(a==='cancel'){r=await post('cancel',{pin,id,reason:$('x'+id).value.trim()});n=id+' 취소했습니다. Cancelled.'}
+    if(a==='resend'){r=await post('resend',{pin,id});n=id+' 알림을 보냈습니다. Reminder sent.'}
+    if(r.warning)n='알림을 보내지 못했습니다 Notification failed: '+r.warning;closeForm();await vAcct(n);scrollTo(0,0)})}
+
+/* ── 종이 양식: 팝업 창 ── */
+function closeForm(){const d=$('dlg');if(d?.open)d.close();if(d)d.innerHTML=''}
+async function vForm(id){const r=await jsonp('form',{pin,id});if(tab!=='acct')return;
   const s=k=>r.signs.find(x=>x.stage===k),box=x=>x?`<img alt="서명 Signature" src="${esc(x.image)}"><small>${esc(x.name)} ${esc(x.at)}</small>`:'',k=(a,b)=>`<td class="k">${a}<br><small>${b}</small></td>`;
-  const dept=s('dept')||(r.dept_by?s('claimant'):null)||(r.status!=='부서승인대기'?s('final'):null),d=r.created_at.slice(0,10).split('-');
-  main.innerHTML=`<div class="row noprint" style="margin:0"><button id="back">돌아가기 <small>Back</small></button>${window.DEMO?'<span class="sub">실제 화면에는 인쇄 버튼이 있습니다.</span>':'<button class="p" id="pr">인쇄 <small>Print</small></button>'}</div><p id="msg" class="msg noprint"></p>
+  const dept=s('dept')||(r.dept_by?s('claimant'):null)||(r.status!=='부서승인대기'?s('final'):null),d=r.created_at.slice(0,10).split('-'),open=['부서승인대기','최종승인대기'].includes(r.status);
+  let D=$('dlg');if(!D){D=document.createElement('dialog');D.id='dlg';D.setAttribute('aria-label','지출 신청서 Expense Request');document.body.append(D);D.onclick=e=>{if(e.target===D)closeForm()};D.onclose=()=>{D.innerHTML=''}}
+  D.innerHTML=`<div class="din"><div class="row noprint" style="margin:0;justify-content:space-between"><b>${esc(r.req_id)} ${st(r.status)}</b><span class="row" style="margin:0">${window.DEMO?'<span class="sub">실제 화면에는 인쇄 버튼이 있습니다.</span>':'<button class="p" id="pr">인쇄 <small>Print</small></button>'}<button id="dx">닫기 <small>Close</small></button></span></div><p id="dm" class="msg noprint" role="status"></p>
   <div class="paper"><h2>지출 신청서 <small>Expense Request</small></h2><p class="hd" style="font-size:14px;margin-top:10px"><span>시카고 언약 장로교회 · ${esc(r.req_id)}</span><span>${+d[0]}년 ${+d[1]}월 ${+d[2]}일</span></p>
   <table><tr>${k('청구부서','Department')}<td colspan="2">${esc(r.ko)} ${esc(r.en)}</td>${k('청구금액','Amount')}<td colspan="2">${m(r.amount)}</td></tr><tr>${k('PAY To','지급 대상')}<td colspan="2">${esc(r.pay_to)}</td>${k('청구인','Claimant')}<td colspan="2">${box(s('claimant'))}</td></tr>
   <tr><td colspan="6" style="height:130px;white-space:pre-wrap">청구내역 <small>Description</small>\n${esc(r.description)}${r.over_reason?`\n\n예산 초과 사유 Over budget: ${esc(r.over_reason)}`:''}</td></tr>
   <tr>${k('수표번호','Check No.')}<td>${esc(r.check_no)}</td>${k('지불금액','Paid')}<td>${r.paid_amount?m(r.paid_amount):''}</td>${k('MEMO','메모')}<td>${esc(r.memo)}</td></tr>
   <tr>${k('부서위원장','Dept. Chair')}<td>${box(dept)}</td>${k(esc(r.final_role),RE[r.final_role]||'')}<td>${box(s('final'))}</td>${k('회계CODE','Account')}<td>${esc(r.code)}</td></tr></table>
-  <p style="font-size:12px;margin-top:8px">상태 Status: ${esc(r.status)} ${EN[r.status]||''}${r.signs.every(x=>x.valid)?'':' · <b>서명 후 내용이 바뀌었습니다 Content changed after signing</b>'}</p></div><div class="noprint">${rcBtns(r.receipts.length)}</div>`;
-  $('back').onclick=()=>go('acct');if($('pr'))$('pr').onclick=()=>print();main.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>act(b,()=>receipt(b.dataset.rc,{pin,id})))}
+  <p style="font-size:12px;margin-top:8px">상태 Status: ${esc(r.status)} ${EN[r.status]||''}${r.signs.every(x=>x.valid)?'':' · <b>서명 후 내용이 바뀌었습니다 Content changed after signing</b>'}</p></div>
+  <div class="noprint">${rcBtns(r.receipts.length)}${open?`<div class="row"><button data-a="resend" data-i="${esc(r.req_id)}">다시 알리기 <small>Remind</small></button><button data-a="cancel" data-i="${esc(r.req_id)}">신청 취소 <small>Cancel request</small></button></div>`:''}</div></div>`;
+  D.showModal();D.scrollTop=0;$('dx').onclick=closeForm;if($('pr'))$('pr').onclick=()=>print();
+  D.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>act(b,()=>receipt(b.dataset.rc,{pin,id})));D.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>doAct(b))}
 
 /* ── 월 보고 ── */
 async function vReport(mo){
