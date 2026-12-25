@@ -4,7 +4,7 @@
 <title>CCPC 지출 신청 Expense Request</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="교회 지출 신청과 승인 화면. 신청서를 쓰고 손가락으로 서명하면 부서위원장과 재정위원장이 차례로 전자 서명하고, 회계가 수표를 기록하며, 월간 예산 대비 보고서를 본다. 한글과 영어를 함께 쓰는 남색과 금색 화면.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=East+Sea+Dokdo&family=Hi+Melody&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=Great+Vibes&family=Dancing+Script:wght@600&family=Homemade+Apple&family=Caveat:wght@600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1524);--ink:light-dark(#14203a,#eef1f7);--sub:light-dark(#55607a,#a9b3c8);--line:light-dark(#d5dae5,#33405c);--field:light-dark(#fff,#172136);--soft:light-dark(#f3f1ea,#1a2438);--gold:#c9a24a;--navy:#1b2c52;--red:light-dark(#b3261e,#ff9a90)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -35,7 +35,10 @@ main{padding-block:26px 60px}
 dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin:0;font-size:15px}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 dl.info{grid-template-columns:minmax(110px,auto) 1fr;margin-top:12px}dl.info dd{text-align:left;white-space:pre-wrap}dl.info dt{color:var(--sub)}
 .sig{border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none;width:100%;aspect-ratio:10/3;display:block;cursor:crosshair}
-.smp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}.smp button{padding:4px;background:#fff;border:2px solid var(--line)}.smp button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.smp canvas{width:100%;display:block}
+.smp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}.smp button{padding:4px;background:#fff;border:2px solid var(--line)}.smp button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.smp canvas,.smp img{width:100%;display:block}.smp em{display:block;font-style:normal;font-size:13px;font-weight:700;color:#14203a;background:var(--gold);border-radius:3px;margin-top:3px}
+.usd{position:relative;display:block}.usd::before{content:"$";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:700}.usd input{padding-left:28px}
+.g>label{align-content:start}.fb{position:relative;display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-top:4px;padding:8px 18px;border:1px solid var(--line);border-radius:6px;background:var(--field);cursor:pointer;overflow:hidden}.fb input{position:absolute;inset:0;opacity:0;cursor:pointer}.fb:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.att{list-style:none;margin:6px 0 0;padding:0;font-size:15px}.att li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:end}.row label{flex:1 1 150px}
 .req{border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:14px}
 .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline}
@@ -94,22 +97,28 @@ async function post(action,body){
   throw new Error('결과를 확인하지 못했습니다. 목록에서 상태를 확인해 주세요. Result unknown, please check the list')}
 
 /* 서명판: 이름으로 만든 견본을 고르거나 직접 그립니다 */
-const HANDS=[['Nanum Pen Script',1.15],['Nanum Brush Script',1.1],['East Sea Dokdo',1.25],['Hi Melody',.95]];
-function drawName(c,f,name){const x=c.getContext('2d'),w=c.width,q=c.height;x.fillStyle='#fff';x.fillRect(0,0,w,q);x.fillStyle='#14203a';x.textAlign='center';x.textBaseline='middle';let z=q*.62*f[1];x.font=`${z}px "${f[0]}"`;const t=x.measureText(name).width;if(t>w*.88){z*=w*.88/t;x.font=`${z}px "${f[0]}"`}x.fillText(name,w/2,q*.52)}
-function pad(id,getName){const c=$(id),x=c.getContext('2d'),box=$(id+'m');let on=0,len=0,p,pick=-1,made='';
-  const signName=()=>bare(getName().replace(/\s*\(.*\)\s*$/,""));
-  const mark=n=>{pick=n;box.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n))},clr=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);len=0;mark(-1)};
-  const samples=async()=>{const n=signName();if(n===made)return;made=n;if(pick>=0)clr();$(id+'h').textContent=n?'마음에 드는 서명을 고르거나, 아래 칸에 직접 서명하세요. Choose a signature or draw your own.':'이름을 입력하면 서명 견본이 나옵니다. Enter your name to see samples.';
-    box.innerHTML=n?HANDS.map((f,i)=>`<button type="button" aria-pressed="false" aria-label="서명 견본 ${i+1} Sample ${i+1}"><canvas width="300" height="90"></canvas></button>`).join(''):'';if(!n)return;
-    await Promise.all(HANDS.map(f=>Promise.race([document.fonts.load(`60px "${f[0]}"`,n).catch(()=>{}),wait(6000)])));if(made!==n||!c.isConnected)return;
-    box.querySelectorAll('button').forEach((b,i)=>{drawName(b.firstChild,HANDS[i],n);b.onclick=()=>{drawName(c,HANDS[i],n);len=999;mark(i)}})};
-  clr();samples();
+const KO=[['Nanum Pen Script',1.15],['Nanum Brush Script',1.1]],LA=[['Great Vibes',.95],['Dancing Script',.85],['Homemade Apple',.6],['Caveat',1]];
+function drawName(c,f,name){const x=c.getContext('2d'),w=c.width,q=c.height,b=/Dancing|Caveat/.test(f[0])?'600 ':'';x.fillStyle='#fff';x.fillRect(0,0,w,q);x.fillStyle='#14203a';x.textAlign='center';x.textBaseline='middle';let z=q*.62*f[1];x.font=`${b}${z}px "${f[0]}"`;const t=x.measureText(name).width;if(t>w*.86){z*=w*.86/t;x.font=`${b}${z}px "${f[0]}"`}x.fillText(name,w/2,q*.52)}
+function pad(id,getName){const c=$(id),x=c.getContext('2d'),box=$(id+'m'),en=$(id+'e');let on=0,len=0,p,pick=null,made='',shown=[];
+  const signName=()=>bare(getName().replace(/\s*\(.*\)\s*$/,'')),key=()=>'sig_'+signName().replace(/\s/g,'').toLowerCase();
+  const mark=b=>{pick=b;box.querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',k===b))},clr=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);len=0;mark(null)};
+  const samples=async()=>{const n=signName(),ko=/[가-힣]/.test(n),e=ko?en.value.trim():n,sign=n+'|'+e;en.closest('label').hidden=!ko||!n;if(sign===made)return;made=sign;if(pick)clr();
+    $(id+'h').textContent=!n?'이름을 입력하면 서명 견본이 나옵니다. Enter your name to see samples.':ko&&!e?'견본을 고르거나 직접 서명하세요. 영어 이름을 넣으면 영어 서명도 나옵니다. Add your English name for English samples.':'견본을 고르거나, 아래 칸에 직접 서명하세요. Choose a signature or draw your own.';
+    shown=!n?[]:ko?[...KO.map(f=>[f,n]),...(e?LA.slice(0,2).map(f=>[f,e]):[])]:LA.map(f=>[f,n]);
+    const last=n?store.get(key(),null):null,at=last?shown.findIndex(v=>v[0][0]===last.f&&v[1]===last.t):-1,tag='<em>지난번 서명 Last used</em>';
+    box.innerHTML=(last?.img&&at<0?`<button type="button" aria-pressed="false" data-last="1"><img alt="지난번 서명 Last signature" src="${esc(last.img)}">${tag}</button>`:'')+shown.map((v,i)=>`<button type="button" aria-pressed="false" data-i="${i}" aria-label="서명 견본 Sample ${i+1}"><canvas width="300" height="90"></canvas>${i===at?tag:''}</button>`).join('');
+    box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.last)x.drawImage(b.querySelector('img'),0,0,c.width,c.height);else{const v=shown[b.dataset.i];drawName(c,v[0],v[1])}len=999;mark(b)};
+    await Promise.all(shown.map(v=>Promise.race([document.fonts.load(`${/Dancing|Caveat/.test(v[0][0])?'600 ':''}60px "${v[0][0]}"`,v[1]).catch(()=>{}),wait(6000)])));if(made!==sign||!c.isConnected)return;
+    box.querySelectorAll('[data-i]').forEach(b=>{const v=shown[b.dataset.i];drawName(b.firstChild,v[0],v[1]);if(b===pick)drawName(c,v[0],v[1])})};
+  clr();en.oninput=()=>{en.dataset.own='1';clearTimeout(en.t);en.t=setTimeout(samples,400)};
   const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
-  c.onpointerdown=e=>{if(pick>=0)clr();on=1;p=at(e);c.setPointerCapture(e.pointerId);e.preventDefault()};
+  c.onpointerdown=e=>{if(pick)clr();on=1;p=at(e);c.setPointerCapture(e.pointerId);e.preventDefault()};
   c.onpointermove=e=>{if(!on)return;const q=at(e);x.strokeStyle='#14203a';x.lineWidth=4;x.lineCap='round';x.beginPath();x.moveTo(...p);x.lineTo(...q);x.stroke();len+=Math.hypot(q[0]-p[0],q[1]-p[1]);p=q};
   c.onpointerup=c.onpointercancel=()=>on=0;$(id+'c').onclick=clr;
-  return{data:()=>len>40?c.toDataURL('image/png'):'',clear:clr,samples}}
-const padHtml=(id,l,e)=>`<div class="f"><div style="font-weight:500;font-size:15px">${l} <small class="sub">${e}</small></div><p class="sub" id="${id}h"></p><div class="smp" id="${id}m"></div><canvas id="${id}" class="sig" width="600" height="180" aria-label="${l} ${e}"></canvas><div class="row" style="margin-top:8px"><button type="button" id="${id}c">지우기 <small>Clear</small></button></div></div>`;
+  return{data:()=>len>40?c.toDataURL('image/png'):'',samples,eng(v){if(en.dataset.own)return;en.value=v||store.get(key(),{})?.eng||''},
+    // 이 기기에만 지난번 서명을 기억합니다.
+    remember(){const v=pick?.dataset.i!==undefined?shown[pick.dataset.i]:null;store.set(key(),{eng:en.value.trim(),...(v?{f:v[0][0],t:v[1]}:{}),img:c.toDataURL('image/png')})}}}
+const padHtml=(id,l,e)=>`<div class="f"><div style="font-weight:500;font-size:15px">${l} <small class="sub">${e}</small></div><label style="margin-top:8px"><span>영어 이름 <small>English name, 영어 서명용</small></span><input id="${id}e" autocomplete="off"></label><p class="sub" id="${id}h" style="margin-top:8px"></p><div class="smp" id="${id}m"></div><canvas id="${id}" class="sig" width="600" height="180" aria-label="${l} ${e}"></canvas><div class="row" style="margin-top:8px"><button type="button" id="${id}c">지우기 <small>Clear</small></button></div></div>`;
 /* "홍길동 장로"처럼 직분을 붙여도 본인 신청을 알아보도록 이름만 남깁니다 */
 const bare=s=>{s=s.trim();const t=s.replace(/\s*((시무|피택|은퇴)?\s*(장로|집사|권사|목사|전도사|성도|위원장|팀장|부장))?\s*님?$/,'').trim();return t.length>=2&&(t.length>=3||/\s/.test(s))?t:s};
 
@@ -131,15 +140,15 @@ window.APP={open(t){token=t;go('approve')},go,get draft(){keep();return draft},s
 const F=['code','amount','claimant','claimant_email','pay_to','description','over_reason'];
 function keep(){if($('form'))draft=Object.fromEntries(F.map(k=>[k,$(k).value]))}
 async function vNew(){
-  cfg=await jsonp('config');if(tab!=='new')return;const d=draft||{claimant:store.get('me',''),claimant_email:store.get('mail','')};
+  cfg=await jsonp('config');if(tab!=='new')return;const d=draft||{claimant:store.get('me',''),claimant_email:''};
   main.innerHTML=`<div class="two"><form id="form" novalidate>${h('지출 신청서','Expense Request')}<p class="sub">${cfg.year}년 예산 <span>${cfg.year} budget</span></p><div class="g">
   <label class="f"><span>청구부서 <small>Department</small></span><select id="code"><option value="">선택하세요 Select</option>${cfg.depts.map(a=>`<option value="${esc(a.code)}">${esc(a.ko)} ${esc(a.en)} (${esc(a.code)})</option>`).join('')}</select></label>
-  <label><span>청구금액 <small>Amount ($)</small></span><input id="amount" inputmode="decimal" placeholder="0.00"></label>
+  <label><span>청구금액 <small>Amount ($)</small></span><span class="usd"><input id="amount" inputmode="decimal" placeholder="0.00"></span></label>
   <label><span>청구인 <small>Claimant</small></span><input id="claimant" autocomplete="name"></label>
   <label><span>PAY To <small>수표 받는 사람</small></span><input id="pay_to" placeholder="비우면 청구인 Same as claimant"></label>
-  <label><span>이메일 <small>Email, 결과 알림용</small></span><input id="claimant_email" type="email" autocomplete="email"></label>
+  <label><span>이메일 <small>Email, 결과 알림용</small></span><input id="claimant_email" type="email" autocomplete="email"><span class="sub" id="mh"></span></label>
   <label class="f"><span>청구내역 <small>Description</small></span><textarea id="description" rows="3"></textarea></label>
-  <label class="f"><span>영수증 <small>Receipts: 사진·PDF, 5개까지</small></span><input id="files" type="file" accept="image/*,.pdf" multiple></label>
+  <div class="f"><div style="font-weight:500;font-size:15px">영수증 <small class="sub">Receipts: 사진·PDF, 5개까지</small></div><label class="fb">파일 추가 <small>Add files</small><input id="files" type="file" accept="image/*,.pdf" multiple></label><ul class="att" id="att"></ul></div>
   <label class="f" id="overbox" hidden><span>예산 초과 사유 <small>Reason for exceeding budget</small></span><textarea id="over_reason" rows="2"></textarea></label>
   ${padHtml('s1','청구인 서명','Claimant signature')}</div>
   <p class="sub" style="margin-top:12px">서명하고 보내면 전자 서명으로 기록됩니다. Your signature is recorded as an e-signature.</p>
@@ -149,17 +158,29 @@ async function vNew(){
   const live=()=>{const a=cfg.depts.find(x=>x.code===$('code').value),n=num($('amount').value);
     $('bal').innerHTML=a?balHtml(a,n,`${esc(a.ko)} 남는 예산`)+(a.ready?'':'<p class="red" style="margin-top:10px">이 부서의 위원장이 아직 등록되지 않아 신청할 수 없습니다. No chair registered.</p>'):`${h('남는 예산','Remaining budget','h3')}<p class="sub">청구부서를 고르면 예산이 보입니다. Select a department.</p>`;
     $('overbox').hidden=!(a&&n&&a.budget-a.spent-a.held-n<-.004)};
-  live();$('form').oninput=live;let nameT;$('claimant').addEventListener('input',()=>{clearTimeout(nameT);nameT=setTimeout(()=>sig.samples(),400)});
+  live();$('form').oninput=live;
+  // 첨부 파일: 여러 번 나누어 고를 수 있고 하나씩 지울 수 있습니다.
+  let att=[];const showAtt=()=>{$('att').innerHTML=att.map((f,i)=>`<li><span>${esc(f.name)} <span class="sub">${f.size<1e6?Math.ceil(f.size/1e3)+' KB':(f.size/1e6).toFixed(1)+' MB'}</span></span><button type="button" data-del="${i}" aria-label="${esc(f.name)} 삭제 Remove">삭제 <small>Remove</small></button></li>`).join('')};
+  $('files').onchange=e=>{const add=[...e.target.files];e.target.value='';try{const all=[...att,...add.filter(f=>!att.some(a=>a.name===f.name&&a.size===f.size))];checkFiles(all);att=all;say('')}catch(x){say(x.message,1)}showAtt()};
+  $('att').onclick=e=>{const b=e.target.closest('[data-del]');if(b&&!busy){att.splice(+b.dataset.del,1);showAtt()}};
+  // 이름으로 교인 명부의 영어 이름과 이메일(일부 가림)을 찾아 채웁니다.
+  let nameT,asked=null;const mail=$('claimant_email');mail.addEventListener('input',()=>{mail.dataset.own='1';$('mh').textContent=''});
+  const look=async()=>{if(!$('form'))return;const n=bare($('claimant').value);if(n===asked)return;asked=n;sig.eng('');sig.samples();if(!mail.dataset.own){mail.value='';$('mh').textContent=''}if(n.length<2)return;
+    let r;try{r=await jsonp('member',{name:n})}catch{return}if(asked!==n||!$('form'))return;
+    if(r.found){sig.eng(r.eng);sig.samples();if(!mail.dataset.own&&r.email){mail.value=r.email;$('mh').textContent='교인 명부에 등록된 이메일입니다. 다른 주소를 쓰려면 고쳐 적으세요. Registered email.'}}
+    else if(!mail.dataset.own&&store.get('me','')===n)mail.value=store.get('mail','')};
+  if(mail.value&&!mail.value.includes('*')&&draft)mail.dataset.own='1';
+  $('claimant').addEventListener('input',()=>{clearTimeout(nameT);nameT=setTimeout(look,600)});look();
   $('form').onsubmit=e=>{e.preventDefault();act($('send'),async()=>{const v=Object.fromEntries(F.map(k=>[k,$(k).value.trim()])),a=cfg.depts.find(x=>x.code===v.code);v.claimant=bare(v.claimant);v.pay_to=bare(v.pay_to);
     if(!a)throw new Error('청구부서를 선택해 주세요. Select a department');if(!num(v.amount))throw new Error('청구금액을 입력해 주세요. Enter the amount');if(!v.claimant)throw new Error('청구인을 입력해 주세요. Enter the claimant');
-    if(!v.description)throw new Error('청구내역을 입력해 주세요. Enter the description');if(!$('files').files.length)throw new Error('영수증을 첨부해 주세요. Attach a receipt');
+    if(!v.description)throw new Error('청구내역을 입력해 주세요. Enter the description');if(!att.length)throw new Error('영수증을 첨부해 주세요. Attach a receipt');
     if(!$('overbox').hidden&&!v.over_reason)throw new Error('예산 초과 사유를 입력해 주세요. Enter the over-budget reason');const signature=sig.data();if(!signature)throw new Error('서명해 주세요. Please sign');
-    const files=await readFiles([...$('files').files]);
+    const files=await readFiles(att);
     // 같은 내용을 다시 보내도 두 번 접수되지 않도록 신청 번호표(key)를 성공할 때까지 유지합니다.
     const same=JSON.stringify(v);if(!vNew.key||vNew.same!==same){vNew.key=uid();vNew.same=same}
     const keys=store.get('keys',[]);if(!keys.includes(vNew.key))store.set('keys',[vNew.key,...keys].slice(0,20));if(window.DEMO)(window.DEMO.keys??=[]).push(vNew.key);
     const r=await post('submit',{...v,amount:num(v.amount),key:vNew.key,files,signature});
-    vNew.key='';store.set('me',v.claimant);store.set('mail',v.claimant_email);$('form').remove();draft=null;
+    vNew.key='';store.set('me',v.claimant);if(!v.claimant_email.includes('*'))store.set('mail',v.claimant_email);sig.remember();$('form').remove();draft=null;
     // 접수된 것이 확인되면 다른 요청을 기다리지 않고 바로 알려 줍니다.
     main.innerHTML=`<h2>${esc(r.req_id)} 접수되었습니다. <small>Submitted</small></h2><p id="msg" class="${r.warning?'red':''}" style="margin-top:8px">${r.warning?'승인자에게 알림을 보내지 못했습니다. 교회 사무실에 알려 주세요. Notification failed: '+esc(r.warning):esc(r.next)+'님에게 승인 요청을 보냈습니다. Approval request sent.'}</p>${r.status==='최종승인대기'?'<p class="sub">부서 승인은 따로 받지 않고 바로 최종 승인으로 갔습니다. Sent directly for final approval.</p>':''}<div class="row"><button class="p" id="more">새 신청 <small>New request</small></button></div><section class="sec" id="mine"></section>`;
     $('more').onclick=()=>go('new');scrollTo(0,0);loadMine()})};
@@ -170,9 +191,11 @@ async function loadMine(){
   if(!box.isConnected||!list.length)return;
   box.innerHTML=`${h('내 신청','My Requests')}<div class="scroll"><table><thead><tr><th>번호 <small>No.</small></th><th>내역 <small>Description</small></th><th class="n">금액 <small>Amount</small></th><th>상태 <small>Status</small></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${esc(r.req_id)}</td><td>${esc(r.description)}${r.reject_reason?`<br><b class="red">${esc(r.reject_reason)}</b>`:''}</td><td class="n">${m(r.amount)}</td><td>${st(r.status)}${r.status==='반려'?`<br><button type="button" data-re="${i}">고쳐서 다시 신청 <small>Resubmit</small></button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
   box.onclick=async e=>{const b=e.target.closest('[data-re]');if(!b||busy)return;const r=list[b.dataset.re];if($('form'))$('form').remove();draft=Object.fromEntries(F.map(k=>[k,r[k]??'']));await go('new');say('내용을 고치고 영수증과 서명을 다시 넣어 주세요. Edit, then re-attach receipts and sign.');scrollTo(0,0)}}
-async function readFiles(fs){if(fs.length>5)throw new Error('영수증은 5개까지 첨부할 수 있습니다. Up to 5 files');
+const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+function checkFiles(fs){if(fs.length>5)throw new Error('영수증은 5개까지 첨부할 수 있습니다. Up to 5 files');const p=fs.filter(isPdf),b=p.find(f=>f.size>1e7);if(b)throw new Error(b.name+': PDF 하나는 10MB까지입니다. Max 10MB per PDF');if(p.reduce((t,f)=>t+f.size,0)>2e7)throw new Error('PDF는 모두 합쳐 20MB까지입니다. Max 20MB total')}
+async function readFiles(fs){checkFiles(fs);
   const url=f=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
-  return Promise.all(fs.map(async f=>{if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>5e6)throw new Error(f.name+': PDF는 5MB까지입니다. Max 5MB');return{data:(await url(f)).replace(/^data:[^;,]*/,'data:application/pdf')}}
+  return Promise.all(fs.map(async f=>{if(isPdf(f)){return{data:(await url(f)).replace(/^data:[^;,]*/,'data:application/pdf')}}
     const im=new Image;im.src=URL.createObjectURL(f);try{await im.decode()}catch{throw new Error(f.name+': 열 수 없는 사진입니다. JPG나 PNG로 첨부해 주세요. Use JPG or PNG')}
     const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);return{data:c.toDataURL('image/jpeg',.8)}}))}
 const info=r=>`<dl class="info"><dt>청구부서 <small>Dept.</small></dt><dd>${esc(r.ko)} ${esc(r.en)} (${esc(r.code)})</dd><dt>청구인 <small>Claimant</small></dt><dd>${esc(r.claimant)}</dd><dt>PAY To</dt><dd>${esc(r.pay_to)}</dd><dt>청구내역 <small>Description</small></dt><dd>${esc(r.description)}</dd>${r.over_reason?`<dt>초과 사유 <small>Over budget</small></dt><dd>${esc(r.over_reason)}</dd>`:''}</dl>`;
@@ -190,8 +213,8 @@ async function vApprove(){
   ${r.open?`${h(`${esc(r.approver)}님의 결정`,RE[r.role]||'')}<div class="g">${padHtml('s2','승인 서명','Approval signature')}</div><p class="sub" style="margin-top:12px">서명하고 승인하면 전자 서명으로 기록됩니다. Your signature is recorded as an e-signature.</p><p id="msg" class="msg" role="status"></p><button class="p" id="ok">서명하고 승인 <small>Sign & Approve</small></button>
   <div class="row"><label><span>반려 사유 <small>Reason for returning</small></span><input id="why"></label><button id="no">반려 <small>Return</small></button></div>`:`<h2>처리된 신청입니다: ${st(r.status)}</h2>${r.reject_reason?`<p>${esc(r.reject_reason)}</p>`:''}<p class="sub">이 신청에 대해 더 하실 일은 없습니다. No action needed.</p>`}</section>`;
   main.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>act(b,()=>receipt(b.dataset.rc,{token})));
-  if(!r.open)return;sig=pad('s2',()=>r.approver);
-  $('ok').onclick=()=>act($('ok'),async()=>{const signature=sig.data();if(!signature)throw new Error('서명해 주세요. Please sign');done(await post('decide',{token,decision:'approve',signature}))});
+  if(!r.open)return;sig=pad('s2',()=>r.approver);sig.eng(r.approver_eng);sig.samples();
+  $('ok').onclick=()=>act($('ok'),async()=>{const signature=sig.data();if(!signature)throw new Error('서명해 주세요. Please sign');const x=await post('decide',{token,decision:'approve',signature});sig.remember();done(x)});
   $('no').onclick=()=>act($('no'),async()=>{const reason=$('why').value.trim();if(!reason)throw new Error('반려 사유를 입력해 주세요. Enter a reason');done(await post('decide',{token,decision:'reject',reason}))});
   const done=x=>{main.innerHTML=`<h2>${x.status==='반려'?'반려했습니다. <small>Returned</small>':'승인했습니다. <small>Approved</small>'}</h2><p style="margin-top:8px">현재 상태 Status: ${st(x.status)}</p>${x.warning?`<p class="red">다음 알림을 보내지 못했습니다. 교회 사무실에 알려 주세요. Notification failed: ${esc(x.warning)}</p>`:''}<p class="sub">이 창은 닫으셔도 됩니다. You may close this window.</p>`}}
 
