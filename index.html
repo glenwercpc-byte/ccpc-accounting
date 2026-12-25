@@ -4,7 +4,7 @@
 <title>CCPC 지출 신청 Expense Request</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="교회 지출 신청과 승인 화면. 신청서를 쓰고 손가락으로 서명하면 부서위원장과 재정위원장이 차례로 전자 서명하고, 회계가 수표를 기록하며, 월간 예산 대비 보고서를 본다. 한글과 영어를 함께 쓰는 남색과 금색 화면.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=East+Sea+Dokdo&family=Hi+Melody&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1524);--ink:light-dark(#14203a,#eef1f7);--sub:light-dark(#55607a,#a9b3c8);--line:light-dark(#d5dae5,#33405c);--field:light-dark(#fff,#172136);--soft:light-dark(#f3f1ea,#1a2438);--gold:#c9a24a;--navy:#1b2c52;--red:light-dark(#b3261e,#ff9a90)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -35,6 +35,7 @@ main{padding-block:26px 60px}
 dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin:0;font-size:15px}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 dl.info{grid-template-columns:minmax(110px,auto) 1fr;margin-top:12px}dl.info dd{text-align:left;white-space:pre-wrap}dl.info dt{color:var(--sub)}
 .sig{border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none;width:100%;aspect-ratio:10/3;display:block;cursor:crosshair}
+.smp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}.smp button{padding:4px;background:#fff;border:2px solid var(--line)}.smp button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.smp canvas{width:100%;display:block}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:end}.row label{flex:1 1 150px}
 .req{border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:14px}
 .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline}
@@ -92,15 +93,25 @@ async function post(action,body){
   for(let i=0;i<30;i++){const r=await jsonp('op',{op});if(r){if(r.ok)return r.data;throw new Error(r.error)}await wait(1500)}
   throw new Error('결과를 확인하지 못했습니다. 목록에서 상태를 확인해 주세요. Result unknown, please check the list')}
 
-/* 서명판 */
-function pad(id,name){const c=$(id),x=c.getContext('2d');let on=0,len=0,p;const clr=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);len=0};clr();
+/* 서명판: 이름으로 만든 견본을 고르거나 직접 그립니다 */
+const HANDS=[['Nanum Pen Script',1.15],['Nanum Brush Script',1.1],['East Sea Dokdo',1.25],['Hi Melody',.95]];
+function drawName(c,f,name){const x=c.getContext('2d'),w=c.width,q=c.height;x.fillStyle='#fff';x.fillRect(0,0,w,q);x.fillStyle='#14203a';x.textAlign='center';x.textBaseline='middle';let z=q*.62*f[1];x.font=`${z}px "${f[0]}"`;const t=x.measureText(name).width;if(t>w*.88){z*=w*.88/t;x.font=`${z}px "${f[0]}"`}x.fillText(name,w/2,q*.52)}
+function pad(id,getName){const c=$(id),x=c.getContext('2d'),box=$(id+'m');let on=0,len=0,p,pick=-1,made='';
+  const signName=()=>bare(getName().replace(/\s*\(.*\)\s*$/,""));
+  const mark=n=>{pick=n;box.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n))},clr=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);len=0;mark(-1)};
+  const samples=async()=>{const n=signName();if(n===made)return;made=n;if(pick>=0)clr();$(id+'h').textContent=n?'마음에 드는 서명을 고르거나, 아래 칸에 직접 서명하세요. Choose a signature or draw your own.':'이름을 입력하면 서명 견본이 나옵니다. Enter your name to see samples.';
+    box.innerHTML=n?HANDS.map((f,i)=>`<button type="button" aria-pressed="false" aria-label="서명 견본 ${i+1} Sample ${i+1}"><canvas width="300" height="90"></canvas></button>`).join(''):'';if(!n)return;
+    await Promise.all(HANDS.map(f=>Promise.race([document.fonts.load(`60px "${f[0]}"`,n).catch(()=>{}),wait(6000)])));if(made!==n||!c.isConnected)return;
+    box.querySelectorAll('button').forEach((b,i)=>{drawName(b.firstChild,HANDS[i],n);b.onclick=()=>{drawName(c,HANDS[i],n);len=999;mark(i)}})};
+  clr();samples();
   const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
-  c.onpointerdown=e=>{on=1;p=at(e);c.setPointerCapture(e.pointerId);e.preventDefault()};
+  c.onpointerdown=e=>{if(pick>=0)clr();on=1;p=at(e);c.setPointerCapture(e.pointerId);e.preventDefault()};
   c.onpointermove=e=>{if(!on)return;const q=at(e);x.strokeStyle='#14203a';x.lineWidth=4;x.lineCap='round';x.beginPath();x.moveTo(...p);x.lineTo(...q);x.stroke();len+=Math.hypot(q[0]-p[0],q[1]-p[1]);p=q};
-  c.onpointerup=c.onpointercancel=()=>on=0;
-  $(id+'c').onclick=clr;$(id+'t').onclick=()=>{const n=name().trim();if(!n)return;clr();x.fillStyle='#14203a';x.textAlign='center';x.textBaseline='middle';x.font='italic 72px "Noto Sans KR",cursive';x.fillText(n,c.width/2,c.height/2,c.width-60);len=999};
-  return{data:()=>len>40?c.toDataURL('image/png'):'',clear:clr}}
-const padHtml=(id,l,e)=>`<div class="f"><div style="font-weight:500;font-size:15px">${l} <small class="sub">${e}</small></div><canvas id="${id}" class="sig" width="600" height="180" aria-label="${l} ${e}"></canvas><div class="row" style="margin-top:8px"><button type="button" id="${id}c">지우기 <small>Clear</small></button><button type="button" id="${id}t">이름으로 서명 <small>Type name</small></button></div></div>`;
+  c.onpointerup=c.onpointercancel=()=>on=0;$(id+'c').onclick=clr;
+  return{data:()=>len>40?c.toDataURL('image/png'):'',clear:clr,samples}}
+const padHtml=(id,l,e)=>`<div class="f"><div style="font-weight:500;font-size:15px">${l} <small class="sub">${e}</small></div><p class="sub" id="${id}h"></p><div class="smp" id="${id}m"></div><canvas id="${id}" class="sig" width="600" height="180" aria-label="${l} ${e}"></canvas><div class="row" style="margin-top:8px"><button type="button" id="${id}c">지우기 <small>Clear</small></button></div></div>`;
+/* "홍길동 장로"처럼 직분을 붙여도 본인 신청을 알아보도록 이름만 남깁니다 */
+const bare=s=>{s=s.trim();const t=s.replace(/\s*((시무|피택|은퇴)?\s*(장로|집사|권사|목사|전도사|성도|위원장|팀장|부장))?\s*님?$/,'').trim();return t.length>=2&&(t.length>=3||/\s/.test(s))?t:s};
 
 /* 예산 상자 */
 const balHtml=(d,a,title)=>{const af=Math.round((d.budget-d.spent-d.held-a)*100)/100,p=v=>d.budget>0?Math.max(0,Math.min(100,v/d.budget*100)):100,s=p(d.spent);
@@ -110,7 +121,7 @@ const balHtml=(d,a,title)=>{const af=Math.round((d.budget-d.spent-d.held-a)*100)
 let tab='new',cfg=null,token='',pin='',acct=null,sig=null,busy=false,draft=null;
 const say=(t,bad)=>{const e=$('msg');if(e){e.textContent=t;e.className='msg'+(bad?' red':'');if(bad)e.scrollIntoView({block:'nearest'})}};
 const act=async(b,f)=>{if(busy)return;busy=true;const t=b.innerHTML;b.disabled=true;b.textContent='처리 중… Working…';try{await f()}catch(e){say(e.message,1)}finally{busy=false;if(b.isConnected){b.disabled=false;b.innerHTML=t}}};
-const TABS=[['new','신청','Request'],['approve','승인','Approval'],['acct','회계','Accounting'],['report','월 보고','Monthly Report']];
+const TABS=[['new','지출 신청','Expense Request'],['approve','승인','Approval'],['acct','회계','Accounting'],['report','월 보고','Monthly Report']];
 function nav(){$('nav').innerHTML=TABS.map(t=>`<button type="button" data-t="${t[0]}" ${t[0]===tab?'aria-current="true"':''}>${t[1]} <small>${t[2]}</small></button>`).join('')}
 $('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&!busy)go(b.dataset.t)};
 async function go(t){keep();tab=t;nav();main.innerHTML='<p>불러오는 중입니다… Loading…</p>';try{await({new:vNew,approve:vApprove,acct:vAcct,report:vReport})[t]()}catch(e){if(/로그인이 필요/.test(e.message)){pin='';return askPin(t)}if(tab===t)main.innerHTML=`<p class="red">${esc(e.message)}</p><div class="row"><button id="again">다시 시도 <small>Retry</small></button></div>`,$('again').onclick=()=>go(t)}}
@@ -138,8 +149,8 @@ async function vNew(){
   const live=()=>{const a=cfg.depts.find(x=>x.code===$('code').value),n=num($('amount').value);
     $('bal').innerHTML=a?balHtml(a,n,`${esc(a.ko)} 남는 예산`)+(a.ready?'':'<p class="red" style="margin-top:10px">이 부서의 위원장이 아직 등록되지 않아 신청할 수 없습니다. No chair registered.</p>'):`${h('남는 예산','Remaining budget','h3')}<p class="sub">청구부서를 고르면 예산이 보입니다. Select a department.</p>`;
     $('overbox').hidden=!(a&&n&&a.budget-a.spent-a.held-n<-.004)};
-  live();$('form').oninput=live;
-  $('form').onsubmit=e=>{e.preventDefault();act($('send'),async()=>{const v=Object.fromEntries(F.map(k=>[k,$(k).value.trim()])),a=cfg.depts.find(x=>x.code===v.code);
+  live();$('form').oninput=live;let nameT;$('claimant').addEventListener('input',()=>{clearTimeout(nameT);nameT=setTimeout(()=>sig.samples(),400)});
+  $('form').onsubmit=e=>{e.preventDefault();act($('send'),async()=>{const v=Object.fromEntries(F.map(k=>[k,$(k).value.trim()])),a=cfg.depts.find(x=>x.code===v.code);v.claimant=bare(v.claimant);v.pay_to=bare(v.pay_to);
     if(!a)throw new Error('청구부서를 선택해 주세요. Select a department');if(!num(v.amount))throw new Error('청구금액을 입력해 주세요. Enter the amount');if(!v.claimant)throw new Error('청구인을 입력해 주세요. Enter the claimant');
     if(!v.description)throw new Error('청구내역을 입력해 주세요. Enter the description');if(!$('files').files.length)throw new Error('영수증을 첨부해 주세요. Attach a receipt');
     if(!$('overbox').hidden&&!v.over_reason)throw new Error('예산 초과 사유를 입력해 주세요. Enter the over-budget reason');const signature=sig.data();if(!signature)throw new Error('서명해 주세요. Please sign');
@@ -150,7 +161,7 @@ async function vNew(){
     const r=await post('submit',{...v,amount:num(v.amount),key:vNew.key,files,signature});
     vNew.key='';store.set('me',v.claimant);store.set('mail',v.claimant_email);$('form').remove();draft=null;
     // 접수된 것이 확인되면 다른 요청을 기다리지 않고 바로 알려 줍니다.
-    main.innerHTML=`<h2>${esc(r.req_id)} 접수되었습니다. <small>Submitted</small></h2><p id="msg" class="${r.warning?'red':''}" style="margin-top:8px">${r.warning?'승인자에게 알림을 보내지 못했습니다. 교회 사무실에 알려 주세요. Notification failed: '+esc(r.warning):esc(r.next)+'님에게 승인 요청을 보냈습니다. Approval request sent.'}</p><div class="row"><button class="p" id="more">새 신청 <small>New request</small></button></div><section class="sec" id="mine"></section>`;
+    main.innerHTML=`<h2>${esc(r.req_id)} 접수되었습니다. <small>Submitted</small></h2><p id="msg" class="${r.warning?'red':''}" style="margin-top:8px">${r.warning?'승인자에게 알림을 보내지 못했습니다. 교회 사무실에 알려 주세요. Notification failed: '+esc(r.warning):esc(r.next)+'님에게 승인 요청을 보냈습니다. Approval request sent.'}</p>${r.status==='최종승인대기'?'<p class="sub">부서 승인은 따로 받지 않고 바로 최종 승인으로 갔습니다. Sent directly for final approval.</p>':''}<div class="row"><button class="p" id="more">새 신청 <small>New request</small></button></div><section class="sec" id="mine"></section>`;
     $('more').onclick=()=>go('new');scrollTo(0,0);loadMine()})};
   loadMine()}
 async function loadMine(){
