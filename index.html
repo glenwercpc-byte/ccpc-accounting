@@ -52,7 +52,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 .sec{margin-top:36px}
 .one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.p2 .pi{margin:0;align-content:start}
 #pl{margin-top:10px;display:grid;gap:5px;max-height:64vh;overflow-y:auto;padding:3px}.pi.ln{margin:0;display:grid;grid-template-columns:minmax(76px,auto) minmax(0,3fr) minmax(0,2fr) auto;gap:10px;align-items:center;min-height:40px;padding:5px 12px}.ln b{white-space:nowrap}
-.pay{background:var(--soft);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.rce{margin:0 0 0 auto}.pay{background:var(--soft);border-radius:8px;padding:12px 14px;margin-bottom:12px}
 .sf{display:flex;gap:8px;align-items:center}.sf img{height:46px;flex:0 1 153px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px}
 .sm{width:min(620px,calc(100vw - 20px))}
 @media(min-width:900px){
@@ -242,7 +242,7 @@ async function receipt(n,q){
       if(doc.numPages>max)box.insertAdjacentHTML('beforeend',`<p class="sub">${max}쪽까지만 보입니다. 나머지는 새 창에서 열어 보세요. First ${max} pages shown.</p>`)
     }catch(e){if(box.isConnected)box.innerHTML='<p class="red">여기서 PDF를 보여 주지 못했습니다. 위의 "새 창에서 열기"를 눌러 주세요. Please use "Open in new tab".</p>'}
   }catch(e){if(!box.isConnected)return;box.innerHTML=`<p class="red">${esc(e.message)}</p><div class="row"><button type="button" id="rr">다시 시도 <small>Retry</small></button></div>`;$('rr').onclick=()=>receipt(n,q)}}
-const rcBtns=n=>`<div class="row">${Array.from({length:n},(_,i)=>`<button type="button" data-rc="${i}">영수증 ${n>1?i+1+' ':''}보기 <small>Receipt</small></button>`).join('')}</div>`;
+const rcBtns=n=>`<span class="row rce">${Array.from({length:n},(_,i)=>`<button type="button" data-rc="${i}">영수증 ${n>1?i+1+' ':''}보기 <small>Receipt</small></button>`).join('')}</span>`;
 
 /* ── 승인 ── */
 async function vApprove(){
@@ -319,16 +319,16 @@ async function vForm(id){const r=await jsonp('form',{pin,id});if(tab!=='acct')re
   const s=k=>r.signs.find(x=>x.stage===k),box=x=>x?`<img alt="서명 Signature" src="${esc(x.image)}"><small>${esc(x.name)} ${esc(x.at)}</small>`:'',k=(a,b)=>`<td class="k">${a}<br><small>${b}</small></td>`;
   const dept=s('dept')||(r.dept_by?s('claimant'):null)||(r.status!=='부서승인대기'?s('final'):null),d=r.created_at.slice(0,10).split('-'),open=['부서승인대기','최종승인대기'].includes(r.status);
   const fld=(id,k,e,v,i='')=>`<label><span>${k} <small>${e}</small></span><input id="${id}" value="${esc(v)}" ${i}></label>`,due=r.status==='지급대기',rec=r.status==='기록대기';
-  const payBox=due||rec?`<div class="pay noprint"><div class="row" style="margin:0">${fld('c'+r.req_id,'수표번호','Check No.',r.check_no,'inputmode="numeric" autocomplete="off"')}${fld('p'+r.req_id,'지불금액','Paid ($)',r.paid_amount||r.amount,'inputmode="decimal"')}${fld('m'+r.req_id,'MEMO','',r.memo||r.description.slice(0,60))}</div><div class="row"><button class="p" data-a="pay" data-i="${esc(r.req_id)}">${due?'발행 완료 <small>Check issued</small>':'수정 저장 <small>Update</small>'}</button>${rec?`<button data-a="book" data-i="${esc(r.req_id)}">수동 완료 <small>Mark recorded</small></button>`:''}<button data-a="cancel" data-i="${esc(r.req_id)}">신청 취소 <small>Cancel request</small></button></div></div>`:'';
+  const payBox=due||rec?`<div class="pay noprint"><div class="row" style="margin:0">${fld('c'+r.req_id,'수표번호','Check No.',r.check_no,'inputmode="numeric" autocomplete="off"')}${fld('p'+r.req_id,'지불금액','Paid ($)',r.paid_amount||r.amount,'inputmode="decimal"')}${fld('m'+r.req_id,'MEMO','',r.memo||r.description.slice(0,60))}</div><div class="row"><button class="p" data-a="pay" data-i="${esc(r.req_id)}">${due?'발행 완료 <small>Check issued</small>':'수정 저장 <small>Update</small>'}</button>${rec?`<button data-a="book" data-i="${esc(r.req_id)}">수동 완료 <small>Mark recorded</small></button>`:''}<button data-a="cancel" data-i="${esc(r.req_id)}">신청 취소 <small>Cancel request</small></button>${rcBtns(r.receipts.length)}</div></div>`:`<div class="row noprint" style="margin:0 0 12px">${open?`<button data-a="resend" data-i="${esc(r.req_id)}">다시 알리기 <small>Remind</small></button><button data-a="cancel" data-i="${esc(r.req_id)}">신청 취소 <small>Cancel request</small></button>`:''}${rcBtns(r.receipts.length)}</div>`;
   let D=$('dlg');if(!D){D=document.createElement('dialog');D.id='dlg';D.setAttribute('aria-label','지출 신청서 Expense Request');document.body.append(D);D.onclick=e=>{if(e.target===D)closeForm()};D.onclose=()=>{D.innerHTML=''}}
-  D.innerHTML=`<div class="din"><div class="row noprint" style="margin:0;justify-content:space-between"><b>${esc(r.req_id)} ${st(r.status)}</b><span class="row" style="margin:0">${window.DEMO?'<span class="sub">실제 화면에는 인쇄 버튼이 있습니다.</span>':'<button class="p" id="pr">인쇄 <small>Print</small></button>'}<button id="dx">닫기 <small>Close</small></button></span></div><p id="dm" class="msg noprint" role="status"></p>${payBox}<div class="noprint" style="margin-bottom:12px">${rcBtns(r.receipts.length)}</div>
+  D.innerHTML=`<div class="din"><div class="row noprint" style="margin:0;justify-content:space-between"><b>${esc(r.req_id)} ${st(r.status)}</b><span class="row" style="margin:0">${window.DEMO?'<span class="sub">실제 화면에는 인쇄 버튼이 있습니다.</span>':'<button class="p" id="pr">인쇄 <small>Print</small></button>'}<button id="dx">닫기 <small>Close</small></button></span></div><p id="dm" class="msg noprint" role="status"></p>${payBox}
   <div class="paper"><h2>지출 신청서 <small>Expense Request</small></h2><p class="hd" style="font-size:14px;margin-top:10px"><span>시카고 언약 장로교회 · ${esc(r.req_id)}</span><span>${+d[0]}년 ${+d[1]}월 ${+d[2]}일</span></p>
   <table><tr>${k('청구부서','Department')}<td colspan="2">${esc(r.ko)} ${esc(r.en)}</td>${k('청구금액','Amount')}<td colspan="2">${m(r.amount)}</td></tr><tr>${k('PAY To','지급 대상')}<td colspan="2">${esc(r.pay_to)}</td>${k('청구인','Claimant')}<td colspan="2">${box(s('claimant'))}</td></tr>
   <tr><td colspan="6" style="height:130px;white-space:pre-wrap">청구내역 <small>Description</small>\n${esc(r.description)}${r.over_reason?`\n\n예산 초과 사유 Over budget: ${esc(r.over_reason)}`:''}</td></tr>
   <tr>${k('수표번호','Check No.')}<td>${esc(r.check_no)}</td>${k('지불금액','Paid')}<td>${r.paid_amount?m(r.paid_amount):''}</td>${k('MEMO','메모')}<td>${esc(r.memo)}</td></tr>
   <tr>${k('부서위원장','Dept. Chair')}<td>${box(dept)}</td>${k(esc(r.final_role),RE[r.final_role]||'')}<td>${box(s('final'))}</td>${k('회계CODE','Account')}<td>${esc(r.code)}</td></tr></table>
   <p style="font-size:12px;margin-top:8px">상태 Status: ${esc(r.status)} ${EN[r.status]||''}${r.signs.every(x=>x.valid)?'':' · <b>서명 후 내용이 바뀌었습니다 Content changed after signing</b>'}</p></div>
-  <div class="noprint">${open?`<div class="row"><button data-a="resend" data-i="${esc(r.req_id)}">다시 알리기 <small>Remind</small></button><button data-a="cancel" data-i="${esc(r.req_id)}">신청 취소 <small>Cancel request</small></button></div>`:''}</div></div>`;
+  </div>`;
   if(!D.open)D.showModal();D.scrollTop=0;if(due)$('c'+r.req_id).focus();$('dx').onclick=closeForm;if($('pr'))$('pr').onclick=()=>print();
   D.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>receipt(b.dataset.rc,{pin,id}));D.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>doAct(b))}
 
