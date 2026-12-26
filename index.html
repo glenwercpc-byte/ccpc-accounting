@@ -393,7 +393,7 @@ async function vBudget(year,note){
   if($('by'))$('by').onchange=e=>vBudget(e.target.value).catch(x=>say(x.message,1));if($('pr'))$('pr').onclick=()=>print();if($('bch'))$('bch').onclick=askBudget;
   const val=r=>{const e=$('b'+r.code);if(!e)return r.budget;const n=Number(e.value.replace(/[$,\s]/g,'')||0);return n>=0?cents(n):NaN},live=()=>{const t=l=>cents(l.reduce((s,r)=>s+(val(r)||0),0));$('tinc').textContent=m(t(inc));$('tex').textContent=m(t(ex));teams.forEach((x,i)=>$('tt'+i).textContent=m(t(ex.filter(r=>r.team===x))));$('tnet').textContent=m(cents(t(inc)-t(ex)));R.rows.forEach(r=>$('b'+r.code)?.classList.toggle('ch',val(r)!==r.budget))};
   live();main.querySelectorAll('.be').forEach(e=>e.oninput=live);if(note)say(note);
-  if($('bx'))$('bx').onclick=()=>{if(busy)return;const n=R.rows.filter(x=>val(x)!==x.budget).length;R.rows.forEach(x=>{const e=$('b'+x.code);if(e)e.value=m(x.budget).slice(1)});$('bwhy').value='';live();say(n?`고친 ${n}개 금액을 저장하지 않고 원래대로 되돌렸습니다. Changes discarded.`:'고친 금액이 없습니다. No changes.')};
+  if($('bx'))$('bx').onclick=async()=>{if(busy)return;const n=R.rows.filter(x=>val(x)!==x.budget).length;await go('new');scrollTo(0,0);if(n&&tab==='new')say(`예산에서 고친 ${n}개 금액은 저장하지 않았습니다. Budget changes were not saved.`)};
   if($('bs'))$('bs').onclick=()=>act($('bs'),async()=>{const bad=R.rows.find(r=>isNaN(val(r)));if(bad){$('b'+bad.code).focus();throw new Error(bad.ko+' 금액을 숫자로 입력해 주세요. Numbers only')}
     const r=await post('saveBudget',{chair,year:R.year,reason:$('bwhy').value.trim(),items:R.rows.filter(x=>val(x)!==x.budget).map(x=>[x.code,x.budget,val(x)])});await vBudget(R.year,`${r.changed}개 계정의 예산을 바꿨습니다. Saved.`)})}
 
