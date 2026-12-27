@@ -67,6 +67,7 @@ header.top{padding-top:12px}header.top h1{font-size:24px}nav{margin-top:4px}main
 @media(max-width:899px){.inc .sec{margin-top:32px}}
 .scroll td:first-child,.scroll th:first-child{min-width:104px}
 .sbt{min-height:0;padding:0;border:0;background:none;text-align:left;border-radius:3px}.sbt::before{content:"▸";display:inline-block;width:1.1em;color:var(--sub)}.sbt[aria-expanded=true]::before{content:"▾"}@media(pointer:coarse){.sbt{min-height:36px}}tr.sb td{background:var(--soft);font-size:.92em;padding-block:6px}tr.sb td:first-child{padding-left:28px}@media print{.sbt::before{content:"";width:0}}
+#tst{background:var(--gold);color:#14203a;padding-block:7px;font-size:15px}
 .be{text-align:right;min-width:128px}.be.ch{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.sv{position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--gold);padding:8px 0 14px;margin-top:12px}
 .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}.pi{display:grid;gap:1px;width:100%;text-align:left;margin-top:8px;padding:10px 12px;white-space:normal}
 dialog{width:min(860px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:rgb(10 18 38/.6)}.din{padding:16px}
@@ -78,6 +79,7 @@ dialog{width:min(860px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh
 </style></head><body>
 <header class="top"><div class="w"><h1>시카고 언약 장로교회 지출 신청 <small>CCPC Expense Request</small></h1>
 <nav id="nav" aria-label="메뉴 Menu"></nav></div></header>
+<div id="tst" class="noprint" hidden></div>
 <main class="w" id="main"><p>불러오는 중입니다… Loading…</p></main>
 <script>
 // ★ Apps Script 배포 주소(…/exec)를 여기에 붙여 넣으세요.
@@ -168,8 +170,10 @@ window.APP={open(t){token=t;go('approve')},go,get draft(){keep();return draft},s
 /* ── 신청 ── */
 const F=['code','amount','claimant','claimant_email','pay_to','description','over_reason'];
 function keep(){if($('form'))draft=Object.fromEntries(F.map(k=>[k,$(k).value]))}
+// 시험 기간에는 모든 화면 위에 알림 띠를 보여 줍니다.
+const testBar=v=>{$('tst').hidden=!v;if(v)$('tst').innerHTML=`<div class="w"><b>시험 기간${v==='on'?'':` (${+v.slice(5,7)}월 ${+v.slice(8)}일까지)`}</b> 연습용입니다. 실제로 지급되지 않고 연습이 끝나면 지워집니다. <small>Test period: practice only, no payments.</small></div>`};
 async function vNew(){
-  cfg=await jsonp('config');if(tab!=='new')return;const d=draft||{},again=!!draft;draft=null; // 열 때마다 빈 신청서. 반려된 신청을 고칠 때만 내용을 채웁니다.
+  cfg=await jsonp('config');testBar(cfg.test);if(tab!=='new')return;const d=draft||{},again=!!draft;draft=null; // 열 때마다 빈 신청서. 반려된 신청을 고칠 때만 내용을 채웁니다.
   main.innerHTML=`<div class="two fit"><form id="form" novalidate autocomplete="off">${h('지출 신청서','Expense Request')}<div class="g">
   <label class="s2"><span>청구부서 <small>Department</small></span><select id="code"><option value="">선택하세요 Select</option>${cfg.depts.map(a=>`<option value="${esc(a.code)}">${esc(a.ko)} ${esc(a.en)} (${esc(a.code)})</option>`).join('')}</select></label>
   <label><span>청구금액 <small>Amount ($)</small></span><span class="usd"><input id="amount" inputmode="decimal" placeholder="0.00"></span></label>
@@ -248,7 +252,7 @@ const rcBtns=n=>`<span class="row rce">${Array.from({length:n},(_,i)=>`<button t
 /* ── 승인 ── */
 async function vApprove(){
   if(!token){main.innerHTML=`${h('승인','Approval')}<p style="margin-top:10px">승인 요청 이메일이나 문자에 있는 링크를 누르면 여기에 신청서가 열립니다.</p><p class="sub">Open the link in your approval email or text message.</p>`;return}
-  const r=await jsonp('approval',{token});if(tab!=='approve')return;
+  const r=await jsonp('approval',{token});testBar(r.test);if(tab!=='approve')return;
   main.innerHTML=`<div class="two fit"><section>${h(r.stage==='dept'?'부서 승인':'최종 승인',r.stage==='dept'?'Department Approval':'Final Approval')}<p class="sub">${esc(r.req_id)} · ${esc(r.created_at)}</p><p class="big" style="margin-top:4px">${m(r.amount)}</p>${info(r)}
   <div class="row">${r.receipts.map((_,i)=>`<button type="button" class="rcb" data-rc="${i}">영수증 ${i+1} 보기 <small>Receipt</small></button>`).join('')}</div>
   <h3 style="margin-top:16px">서명 기록 <small>Signatures</small></h3><div class="row" style="align-items:start">${r.signs.map(s=>`<div><img alt="서명 Signature" src="${esc(s.image)}" style="height:52px;background:#fff;border:1px solid var(--line);border-radius:6px;display:block"><p class="sub" style="font-size:13px">${{claimant:'청구인',dept:'부서위원장',final:esc(r.final_role)}[s.stage]} ${esc(s.name)}<br>${esc(s.at)}</p>${s.valid?'':'<b class="red">서명 후 내용이 바뀜 Content changed</b>'}</div>`).join('')}</div></section>
