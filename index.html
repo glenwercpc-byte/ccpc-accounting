@@ -119,20 +119,43 @@ async function post(action,body){
   for(let i=0;i<30;i++){const r=await jsonp('op',{op});if(r){if(r.ok)return r.data;throw new Error(r.error)}await wait(1500)}
   throw new Error('결과를 확인하지 못했습니다. 목록에서 상태를 확인해 주세요. Result unknown, please check the list')}
 
+/* 사인 파일: 사진에서 종이 배경과 그림자를 지우고 사인만 잘라 서명 크기로 맞춥니다 */
+async function signFile(f){
+  if(f.size>15e6)throw new Error('파일은 15MB까지입니다. Max 15MB');
+  const im=new Image,u=URL.createObjectURL(f);im.src=u;try{await im.decode()}catch{throw new Error('열 수 없는 파일입니다. JPG나 PNG로 올려 주세요. Use JPG or PNG')}finally{URL.revokeObjectURL(u)}
+  const k=Math.min(1,1200/Math.max(im.width,im.height)),W=Math.max(1,Math.round(im.width*k)),H=Math.max(1,Math.round(im.height*k)),c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);const I=x.getImageData(0,0,W,H),d=I.data,S=24,bw=Math.ceil(W/S),bh=Math.ceil(H/S),bg=new Float32Array(bw*bh),lu=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){const l=lu[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2],b=((i/W|0)/S|0)*bw+((i%W)/S|0);if(l>bg[b])bg[b]=l}
+  const paper=new Float32Array(bw*bh);for(let r=0;r<bh;r++)for(let q=0;q<bw;q++){let v=60;for(let a=-1;a<2;a++)for(let e=-1;e<2;e++){const t=bg[(r+a)*bw+q+e];if(r+a>=0&&r+a<bh&&q+e>=0&&q+e<bw&&t>v)v=t}paper[r*bw+q]=v}
+  const col=new Int32Array(W),row=new Int32Array(H);let ink=0;
+  for(let i=0;i<W*H;i++){const X=i%W,Y=i/W|0,s=1-lu[i]/paper[(Y/S|0)*bw+(X/S|0)],a=Math.round(Math.min(1,Math.max(0,(s-.2)/.3))*8)/8;if(a>.4){ink++;col[X]++;row[Y]++}d[i*4]=20;d[i*4+1]=32;d[i*4+2]=58;d[i*4+3]=a*255}
+  const edge=(a,n)=>{let l=0,r=n-1;while(l<n&&a[l]<2)l++;while(r>l&&a[r]<2)r--;return[l,r-l+1]},[X0,w]=edge(col,W),[Y0,q]=edge(row,H);
+  if(ink<60||ink>W*H*.4||w<15||q<8)throw new Error('사인을 찾지 못했습니다. 흰 종이에 진하게 쓴 사인을 가까이 찍어 올려 주세요. No signature found');
+  x.putImageData(I,0,0);const o=document.createElement('canvas');o.width=600;o.height=180;const y=o.getContext('2d'),z=Math.min(560/w,160/q);y.fillStyle='#fff';y.fillRect(0,0,600,180);y.imageSmoothingQuality='high';y.drawImage(c,X0,Y0,w,q,300-w*z/2,90-q*z/2,w*z,q*z);
+  // 시트 한 칸에 들어가도록 색 단계를 줄여 저장합니다.
+  const J=y.getImageData(0,0,600,180),src=J.data.slice();
+  for(const n of[6,3,1]){for(let i=0;i<src.length;i+=4){const a=Math.round((255-src[i])/235*n)/n;J.data[i]=255-235*a;J.data[i+1]=255-223*a;J.data[i+2]=255-197*a}y.putImageData(J,0,0);const out=o.toDataURL('image/png');if(out.length<36000)return out}
+  throw new Error('사인 사진이 복잡합니다. 흰 종이에 사인만 써서 다시 찍어 주세요. Please retake on plain paper')}
+
 /* 서명판: 이름으로 만든 견본을 고르거나 직접 그립니다 */
 const KO=[['Nanum Pen Script',1.15],['Nanum Brush Script',1.1]],LA=[['Great Vibes',.95],['Dancing Script',.85],['Homemade Apple',.6],['Caveat',1]];
 function drawName(c,f,name){const x=c.getContext('2d'),w=c.width,q=c.height,b=/Dancing|Caveat/.test(f[0])?'600 ':'';x.fillStyle='#fff';x.fillRect(0,0,w,q);x.fillStyle='#14203a';x.textAlign='center';x.textBaseline='middle';let z=q*.62*f[1];x.font=`${b}${z}px "${f[0]}"`;const t=x.measureText(name).width;if(t>w*.86){z*=w*.86/t;x.font=`${b}${z}px "${f[0]}"`}x.fillText(name,w/2,q*.52)}
 function pad(id,getName){const c=$(id),x=c.getContext('2d'),box=$(id+'m'),en=$(id+'e');let on=0,len=0,p,pick=null,made='',shown=[];
-  const signName=()=>bare(getName().replace(/\s*\(.*\)\s*$/,'')),key=()=>'sig_'+signName().replace(/\s/g,'').toLowerCase();
+  const signName=()=>bare(getName().replace(/\s*\(.*\)\s*$/,'')),key=()=>'sig_'+signName().replace(/\s/g,'').toLowerCase(),okey=()=>'own_'+key().slice(4);
   const mark=b=>{pick=b;box.querySelectorAll('button').forEach(k=>k.setAttribute('aria-pressed',k===b))},clr=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);len=0;mark(null)};
   const samples=async()=>{const n=signName(),ko=/[가-힣]/.test(n),e=ko?en.value.trim():n,sign=n+'|'+e;en.closest('label').hidden=!ko||!n;if(sign===made)return;made=sign;if(pick)clr();
     $(id+'h').textContent=!n?'이름을 입력하면 서명 견본이 나옵니다. Enter your name to see samples.':ko&&!e?'견본을 고르거나 직접 서명하세요. 영어 이름을 넣으면 영어 서명도 나옵니다. Add your English name for English samples.':'견본을 고르거나, 아래 칸에 직접 서명하세요. Choose a signature or draw your own.';
     shown=!n?[]:ko?[...KO.map(f=>[f,n]),...(e?LA.slice(0,2).map(f=>[f,e]):[])]:LA.map(f=>[f,n]);
-    const last=n?store.get(key(),null):null,at=last?shown.findIndex(v=>v[0][0]===last.f&&v[1]===last.t):-1,tag='<em>지난번 서명 Last used</em>';
-    box.innerHTML=(last?.img&&at<0?`<button type="button" aria-pressed="false" data-last="1"><img alt="지난번 서명 Last signature" src="${esc(last.img)}">${tag}</button>`:'')+shown.map((v,i)=>`<button type="button" aria-pressed="false" data-i="${i}" aria-label="서명 견본 Sample ${i+1}"><canvas width="300" height="90"></canvas>${i===at?tag:''}</button>`).join('');
-    box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.last)x.drawImage(b.querySelector('img'),0,0,c.width,c.height);else{const v=shown[b.dataset.i];drawName(c,v[0],v[1])}len=999;mark(b)};
+    const own=n?store.get(okey(),null):null;$(id+'d').hidden=!own;const last=n?store.get(key(),null):null,at=last?shown.findIndex(v=>v[0][0]===last.f&&v[1]===last.t):-1,tag='<em>지난번 서명 Last used</em>';
+    box.innerHTML=(own?`<button type="button" aria-pressed="false" data-own="1"><img alt="등록한 내 사인 My signature" src="${esc(own)}"><em>내 사인 My signature</em></button>`:'')+(last?.img&&at<0&&last.img!==own?`<button type="button" aria-pressed="false" data-last="1"><img alt="지난번 서명 Last signature" src="${esc(last.img)}">${tag}</button>`:'')+shown.map((v,i)=>`<button type="button" aria-pressed="false" data-i="${i}" aria-label="서명 견본 Sample ${i+1}"><canvas width="300" height="90"></canvas>${i===at?tag:''}</button>`).join('');
+    box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.last||b.dataset.own)x.drawImage(b.querySelector('img'),0,0,c.width,c.height);else{const v=shown[b.dataset.i];drawName(c,v[0],v[1])}len=999;mark(b)};
     await Promise.all(shown.map(v=>Promise.race([document.fonts.load(`${/Dancing|Caveat/.test(v[0][0])?'600 ':''}60px "${v[0][0]}"`,v[1]).catch(()=>{}),wait(6000)])));if(made!==sign||!c.isConnected)return;
     box.querySelectorAll('[data-i]').forEach(b=>{const v=shown[b.dataset.i];drawName(b.firstChild,v[0],v[1]);if(b===pick)drawName(c,v[0],v[1])})};
+  // 사인 파일은 이 기기에만 저장합니다. 다른 사람이 이름만 넣고 쓰지 못하도록 서버에는 등록하지 않습니다.
+  const tell=(t,bad)=>{const e=$('sm');if(e){e.textContent=t;e.className='msg'+(bad?' red':'')}};
+  $(id+'f').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const k=okey();tell('사인을 읽는 중입니다… Reading…');
+    try{const v=await signFile(f);if(!c.isConnected)return;store.set(k,v);made='';await samples();const b=box.querySelector('[data-own]'),im=b?.querySelector('img');if(!b||store.get(k,null)!==v)throw new Error('이 기기에 저장하지 못했습니다. 브라우저 설정을 확인해 주세요. Could not save');await im.decode();b.click();tell('사인을 등록했습니다. 다음부터 "내 사인"을 고르시면 됩니다. Registered on this device.')}catch(x){tell(x.message,1)}};
+  $(id+'d').onclick=()=>{const v=store.get(okey(),null),l=store.get(key(),null);store.set(okey(),null);if(l?.img===v)store.set(key(),{eng:l.eng});clr();made='';samples();tell('등록한 사인을 이 기기에서 지웠습니다. Removed.')};
   clr();en.oninput=()=>{en.dataset.own='1';clearTimeout(en.t);en.t=setTimeout(samples,400)};
   const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
   c.onpointerdown=e=>{if(pick)clr();on=1;p=at(e);c.setPointerCapture(e.pointerId);e.preventDefault()};
@@ -141,7 +164,7 @@ function pad(id,getName){const c=$(id),x=c.getContext('2d'),box=$(id+'m'),en=$(i
   return{data:()=>len>40?c.toDataURL('image/png'):'',samples,eng(v){if(en.dataset.own)return;en.value=store.get(key(),{})?.eng||v||''},
     // 이 기기에만 지난번 서명을 기억합니다.
     remember(){const v=pick?.dataset.i!==undefined?shown[pick.dataset.i]:null;store.set(key(),{eng:en.value.trim(),...(v?{f:v[0][0],t:v[1]}:{}),img:c.toDataURL('image/png')})}}}
-const padHtml=(id,l,e)=>`<div><label style="margin-top:8px"><span>영어 이름 <small>English name, 영어 서명용</small></span><input id="${id}e" autocomplete="off"></label><p class="sub" id="${id}h" style="margin-top:8px"></p><div class="smp" id="${id}m"></div><canvas id="${id}" class="sig" width="600" height="180" aria-label="${l} ${e}"></canvas><div class="row" style="margin-top:8px"><button type="button" id="${id}c">지우기 <small>Clear</small></button></div></div>`;
+const padHtml=(id,l,e)=>`<div><label style="margin-top:8px"><span>영어 이름 <small>English name, 영어 서명용</small></span><input id="${id}e" autocomplete="off"></label><p class="sub" id="${id}h" style="margin-top:8px"></p><div class="smp" id="${id}m"></div><canvas id="${id}" class="sig" width="600" height="180" aria-label="${l} ${e}"></canvas><div class="row" style="margin-top:8px"><button type="button" id="${id}c">지우기 <small>Clear</small></button><label class="fb" style="margin-top:0">사인 파일 올리기 <small>Upload</small><input id="${id}f" type="file" accept="image/*"></label><button type="button" class="xs" id="${id}d" hidden>등록한 사인 삭제 <small>Remove</small></button></div><p class="sub" style="font-size:13px;margin-top:6px">흰 종이에 쓴 사인을 찍어 올리면 배경은 자동으로 지워집니다. 이 기기에만 저장됩니다. Saved on this device only.</p></div>`;
 /* 서명은 팝업 창에서 고르고, 화면에는 고른 서명만 작게 보여 줍니다 */
 function popup(id,label,html){let D=$(id);if(!D){D=document.createElement('dialog');D.id=id;document.body.append(D);D.onclick=e=>{if(e.target===D)D.close()};D.onclose=()=>{D.innerHTML=''}}D.setAttribute('aria-label',label);D.innerHTML=`<div class="din">${html}</div>`;if(!D.open)D.showModal();return D}
 const sigHtml=(id,l,e)=>`<div><div style="font-weight:500;font-size:14px">${l} <small class="sub">${e}</small></div><div class="sf" id="${id}"><button type="button" id="${id}b">서명 선택 <small>Choose signature</small></button></div></div>`;
