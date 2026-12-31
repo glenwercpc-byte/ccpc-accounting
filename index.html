@@ -184,13 +184,13 @@ const balHtml=(d,a,title)=>{const af=Math.round((d.budget-d.spent-d.held-a)*100)
   return `${h(title,'After this request','h3')}<p class="big ${af<0?'red':''}">${m(af)}</p><div class="bar" role="img" aria-label="예산 사용"><i style="width:${s}%"></i><i style="width:${Math.min(p(d.held+a),100-s)}%"></i></div>
   <dl><dt>올해 예산 <small>Budget</small></dt><dd>${m(d.budget)}</dd><dt>장부 지출 <small>Spent</small></dt><dd>${m(d.spent)}</dd><dt>승인 후 미기록 <small>Committed</small></dt><dd>${m(d.held)}</dd><dt>이번 신청 <small>This request</small></dt><dd>${m(a)}</dd></dl>${af<0?'<p class="red" style="margin-top:10px">예산 초과입니다. Over budget.</p>':''}`};
 
-let tab='new',cfg=null,token='',pin='',chair='',acct=null,sig=null,busy=false,draft=null;
+let tab='new',cfg=null,token='',pin='',chair='',lead='',acct=null,sig=null,busy=false,draft=null;
 const say=(t,bad)=>{const e=$('dlg')?.open?$('dm'):$('msg');if(e){e.textContent=t;e.className='msg'+(bad?' red':'');if(bad)e.scrollIntoView({block:'nearest'})}};
 const act=async(b,f)=>{if(busy)return;busy=true;const t=b.innerHTML;b.disabled=true;b.textContent='처리 중… Working…';try{await f()}catch(e){say(e.message,1)}finally{busy=false;if(b.isConnected){b.disabled=false;b.innerHTML=t}}};
 const TABS=[['new','지출 신청','Expense Request'],['approve','승인','Approval'],['acct','회계','Accounting'],['income','수입','Income'],['budget','예산','Budget'],['report','월 보고','Monthly Report'],['deposit','재정팀장 전용','Finance Lead']];
 function nav(){$('nav').innerHTML=TABS.map(t=>`<button type="button" data-t="${t[0]}" ${t[0]===tab?'aria-current="true"':''}>${t[1]} <small>${t[2]}</small></button>`).join('')}
 $('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&!busy)go(b.dataset.t)};
-async function go(t){tab=t;closeForm();nav();main.innerHTML='<p>불러오는 중입니다… Loading…</p>';try{await({new:vNew,approve:vApprove,acct:vAcct,income:()=>vIncome(),budget:()=>vBudget(),report:()=>vReport(),deposit:()=>vDep()})[t]()}catch(e){if(/로그인이 필요|인증이 필요/.test(e.message)){pin='';chair='';return t==='budget'||t==='deposit'?askBudget(t):askPin(t)}if(tab===t)main.innerHTML=`<p class="red">${esc(e.message)}</p><div class="row"><button id="again">다시 시도 <small>Retry</small></button></div>`,$('again').onclick=()=>go(t)}}
+async function go(t){tab=t;closeForm();nav();main.innerHTML='<p>불러오는 중입니다… Loading…</p>';try{await({new:vNew,approve:vApprove,acct:vAcct,income:()=>vIncome(),budget:()=>vBudget(),report:()=>vReport(),deposit:()=>vDep()})[t]()}catch(e){if(/로그인이 필요|인증이 필요/.test(e.message)){pin='';chair='';lead='';return t==='deposit'?askLead():t==='budget'?askBudget():askPin(t)}if(tab===t)main.innerHTML=`<p class="red">${esc(e.message)}</p><div class="row"><button id="again">다시 시도 <small>Retry</small></button></div>`,$('again').onclick=()=>go(t)}}
 window.APP={open(t){token=t;go('approve')},go,get draft(){keep();return draft},set draft(d){draft=d}};
 
 /* ── 신청 ── */
@@ -452,12 +452,12 @@ async function vBudget(year,note){
 let slips=[];
 const DS={lead:['재정팀장','Finance Lead'],dir:['재정부장','Finance Director']};
 async function vDep(month,id,note){
-  if(!chair)return askBudget('deposit');const R=await jsonp('deposits',{chair,month:month||''});if(tab!=='deposit')return;const C=R.cash,old=id?R.list.find(x=>x.id===id):null,E=old?await jsonp('deposit',{chair,id}):null;if(tab!=='deposit')return;slips=[];
+  if(!lead&&!chair)return askLead();const key2=()=>lead||chair;const R=await jsonp('deposits',{chair:key2(),month:month||''});if(tab!=='deposit')return;const C=R.cash,old=id?R.list.find(x=>x.id===id):null,E=old?await jsonp('deposit',{chair:key2(),id}):null;if(tab!=='deposit')return;slips=[];
   const key=uid(),sg=k=>E?.signs.find(s=>s.stage===k),mon=`${+R.month.slice(0,4)}년 ${+R.month.slice(5)}월`,tot=cents(R.list.reduce((t,d)=>t+d.check+d.cash,0)),sum=k=>cents(R.list.reduce((t,d)=>t+d[k],0));
   const signed=k=>`<div><div style="font-weight:500;font-size:14px">${DS[k][0]} 확인 <small class="sub">${DS[k][1]}</small></div><img alt="${DS[k][0]} 서명 Signature" src="${esc(sg(k).image)}" style="height:52px;background:#fff;border:1px solid var(--line);border-radius:6px;display:block"><p class="sub" style="font-size:13px">${esc(sg(k).name)} ${esc(sg(k).at)}</p></div>`;
   const mark=(d,k)=>{const s=d.signs.find(x=>x.stage===k);return s?`${esc(s.name)} <small>${esc(s.at.slice(5,10))}</small>`:'<span class="red">미서명</span>'};
   const row=(a,b,v)=>`<dt>${a} <small>${b}</small></dt><dd>${v}</dd>`;
-  main.innerHTML=`<div class="hd">${h('Deposit & Cash Balance','입금과 현금 잔액')}<span class="sub">${esc(R.who)}님으로 들어왔습니다. Signed in.</span></div>
+  main.innerHTML=`<div class="hd">${h('Deposit & Cash Balance','입금과 현금 잔액')}<span class="sub">${R.pin?'비번으로':esc(R.who)+'님으로'} 들어왔습니다. Signed in.</span></div>
   <div class="inc" style="margin-top:14px"><div class="noprint"><form id="df" class="fit" novalidate autocomplete="off"><h3>${old?esc(old.id)+' 수정':'오늘 입금 기록'} <small>${old?'Edit deposit':'New deposit'}</small></h3>
   <div class="g"><label><span>입금 날짜 <small>Date</small></span><input id="dd" type="date" value="${old?old.date:R.today}" max="${R.today}"></label>
   <label><span>Check <small>수표 합계</small></span><span class="usd"><input id="dc" inputmode="decimal" placeholder="0.00" value="${old?.check||''}"></span></label>
@@ -478,15 +478,19 @@ async function vDep(month,id,note){
   const g1=$('g1')&&sigBox('g1',()=>R.lead,'재정팀장 확인','Finance Lead'),g2=$('g2')&&sigBox('g2',()=>$('dw')?$('dw').value:R.dir,'재정부장 확인','Finance Director');g1?.eng(R.lead_eng);if($('dw'))$('dw').onchange=()=>g2.samples();
   const att=()=>{$('da').innerHTML=slips.map((f,i)=>`<li>${esc(f.name)} <button type="button" class="xs" data-x="${i}" aria-label="${esc(f.name)} 빼기">삭제 <small>Remove</small></button></li>`).join('');$('da').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{slips.splice(b.dataset.x,1);att()})};
   $('dfi').onchange=e=>{const n=[...slips,...e.target.files];e.target.value='';try{if(n.length+(old?.slips.length||0)>5)throw new Error('Deposit Slip은 5개까지입니다. Max 5 files');checkFiles(n);slips=n;att();say('')}catch(x){say(x.message,1)}};
-  main.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>receipt(b.dataset.sl,{chair,id},'slip'));
-  const re=(...a)=>vDep(...a).catch(x=>{if(/인증이 필요/.test(x.message)){chair='';askBudget('deposit')}else say(x.message,1)});
+  main.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>receipt(b.dataset.sl,{chair:key2(),id},'slip'));
+  const re=(...a)=>vDep(...a).catch(x=>{if(/인증이 필요/.test(x.message)){chair=lead='';askLead()}else say(x.message,1)});
   main.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{re(R.month,b.dataset.d).then(()=>scrollTo(0,0))});
   $('dmo').onchange=e=>{if(/^\d{4}-\d\d$/.test(e.target.value))re(e.target.value)};if($('pr'))$('pr').onclick=()=>print();
   $('df').onsubmit=e=>{e.preventDefault();act($('ds'),async()=>{for(const k of['dc','dh']){const v=$(k).value.trim();if(v&&!num(v)&&Number(v.replace(/[$,\s]/g,''))!==0){$(k).focus();throw new Error('금액은 숫자로 입력해 주세요. Numbers only')}}
-    const date=$('dd').value,r=await post('saveDeposit',{chair,id:id||'',base:old?.at||'',key,date,check:num($('dc').value),cash:num($('dh').value),count:$('dn').value.trim(),note:$('dm2').value.trim(),files:slips.length?await readFiles(slips):[],lead:g1?.data()||'',dir:g2?.data()||'',dir_name:$('dw')?.value.trim()||''});await vDep(date.slice(0,7),r.id,r.id+' 저장했습니다. Saved.')})};
+    const date=$('dd').value,r=await post('saveDeposit',{chair:key2(),id:id||'',base:old?.at||'',key,date,check:num($('dc').value),cash:num($('dh').value),count:$('dn').value.trim(),note:$('dm2').value.trim(),files:slips.length?await readFiles(slips):[],lead:g1?.data()||'',dir:g2?.data()||'',dir_name:$('dw')?.value.trim()||''});await vDep(date.slice(0,7),r.id,r.id+' 저장했습니다. Saved.')})};
   if($('dx2'))$('dx2').onclick=()=>re(R.month);
-  if($('dl'))$('dl').onclick=()=>{if(!$('dy')){$('dl').insertAdjacentHTML('beforebegin','<label><span>삭제 사유 <small>Reason</small></span><input id="dy"></label>');$('dy').focus();return}act($('dl'),async()=>{await post('dropDeposit',{chair,id,reason:$('dy').value.trim()});await vDep(R.month,'',id+' 삭제했습니다. Deleted.')})};
-  $('bsf').onsubmit=e=>{e.preventDefault();act($('bb'),async()=>{await post('saveBase',{chair,date:$('bd').value,amount:$('ba').value});await vDep(R.month,'','기준 잔액을 저장했습니다. Saved.')})}}
+  if($('dl'))$('dl').onclick=()=>{if(!$('dy')){$('dl').insertAdjacentHTML('beforebegin','<label><span>삭제 사유 <small>Reason</small></span><input id="dy"></label>');$('dy').focus();return}act($('dl'),async()=>{await post('dropDeposit',{chair:key2(),id,reason:$('dy').value.trim()});await vDep(R.month,'',id+' 삭제했습니다. Deleted.')})};
+  $('bsf').onsubmit=e=>{e.preventDefault();act($('bb'),async()=>{await post('saveBase',{chair:key2(),date:$('bd').value,amount:$('ba').value});await vDep(R.month,'','기준 잔액을 저장했습니다. Saved.')})}}
+
+async function askLead(){if(!cfg)cfg=await jsonp('config');if(tab!=='deposit')return;if(!cfg.lead_pin)return askBudget('deposit');
+  main.innerHTML=`<form id="lf" style="max-width:320px">${h('재정팀장 전용','Deposit & Cash Balance')}<label style="margin-top:12px"><span>비번 <small>PIN</small></span><input id="lpin" type="password" inputmode="numeric" autocomplete="off"></label><p id="msg" class="msg" role="status"></p><button class="p" id="lb">열기 <small>Open</small></button></form>`;$('lpin').focus();
+  $('lf').onsubmit=e=>{e.preventDefault();act($('lb'),async()=>{lead=(await post('leadLogin',{pin:$('lpin').value.trim()})).session;setTimeout(()=>go('deposit'))})}}
 
 function boot(){const t=/^#t=([\w.\-]+)/.exec(location.hash);if(t){token=t[1];history.replaceState(null,'',location.pathname);go('approve')}else go('new')}
 window.onhashchange=()=>{if(/^#t=/.test(location.hash))boot()};
