@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CCPC 지출 신청 Expense Request</title>
 <meta name="robots" content="noindex">
-<meta name="claude:search" content="교회 지출 신청과 승인 화면. 신청서를 쓰고 손가락으로 서명하면 부서위원장과 재정위원장이 차례로 전자 서명하고, 회계가 수표를 기록하며, 월간 예산 대비 보고서를 본다. 한글과 영어를 함께 쓰는 남색과 금색 화면.">
+<meta name="claude:search" content="교회 지출 신청과 승인 화면. 신청서를 쓰고 손가락으로 서명하면 담당 팀장과 재정팀장이 차례로 전자 서명하고, 회계가 수표를 기록하며, 월간 예산 대비 보고서를 본다. 한글과 영어를 함께 쓰는 남색과 금색 화면.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=Great+Vibes&family=Dancing+Script:wght@600&family=Homemade+Apple&family=Caveat:wght@600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1524);--ink:light-dark(#14203a,#eef1f7);--sub:light-dark(#55607a,#a9b3c8);--line:light-dark(#d5dae5,#33405c);--field:light-dark(#fff,#172136);--soft:light-dark(#f3f1ea,#1a2438);--gold:#c9a24a;--navy:#1b2c52;--red:light-dark(#b3261e,#ff9a90)}
@@ -96,7 +96,7 @@ const num=v=>{const n=Number(String(v).replace(/[$,\s]/g,''));return n>0?Math.ro
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('ccpcfin_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ccpcfin_'+k,JSON.stringify(v))}catch{}}};
 const EN={부서승인대기:'Dept. approval',최종승인대기:'Final approval',지급대기:'To be paid',기록대기:'Awaiting ledger',완료:'Completed',반려:'Returned',취소:'Cancelled'};
-const RE={부서위원장:'Department Chair',재정위원장:'Finance Chair',총무위원장:'General Affairs Chair'};
+const RE=new Proxy({총무팀장:'General Affairs Lead',예배팀장:'Worship Lead',선교팀장:'Missions Lead',학교교육팀장:'School Education Lead',봉사팀장:'Service Lead',관리팀장:'Maintenance Lead',재정팀장:'Finance Lead',장례위원장:'Funeral Committee Chair',교육담당목사:'Education Pastor'},{get:(o,k)=>o[k]||'Team Lead'});
 // 팀 순서와 이름. 왼쪽 값이 "계정 Accounts" 탭의 team 열에 적는 값입니다.
 const TM=[['총무','총무팀','General Affairs'],['예배','예배팀','Worship'],['선교','선교팀','Missions'],['학교교육','학교교육팀','School Education'],['봉사','봉사팀','Service'],['관리','관리팀','Maintenance'],['재정','재정팀','Finance'],['목회실','목회실','Pastoral Office'],['장례','장례위원회','Funeral Committee'],['기타','기타','Other']],TE=Object.fromEntries(TM.map(t=>[t[0],t[2]]));
 const st=s=>`${esc(s)} <small>${EN[s]||''}</small>`,team=t=>TM.find(x=>x[0]===t)?.[1]||t,teamsOf=l=>{const s=new Set(l.map(r=>r.team));return[...TM.map(t=>t[0]).filter(t=>s.has(t)),...[...s].filter(t=>!TE[t])]};
@@ -220,7 +220,7 @@ async function vNew(){
   $('team').value=cfg.depts.find(a=>a.code===d.code)?.team||'';fill();$('team').onchange=()=>{fill();live()};
   F.forEach(k=>$(k).value=d[k]??(k==='code'?$('code').value:''));sig=sigBox('s1',()=>$('claimant').value,'청구인 서명','Claimant signature');
   const live=()=>{const a=cfg.depts.find(x=>x.code===$('code').value),n=num($('amount').value);
-    $('bal').innerHTML=a?balHtml(a,n,`${esc(a.ko)} 남는 예산`)+(a.share?`<p class="sub" style="margin-top:8px">${esc(cfg.depts.find(x=>x.code===a.share)?.ko||'')}(${esc(a.share)})와 함께 쓰는 예산입니다. Shared budget.</p>`:'')+(a.ready?'':'<p class="red" style="margin-top:10px">이 부서의 위원장이 아직 등록되지 않아 신청할 수 없습니다. No chair registered.</p>'):`${h('남는 예산','Remaining budget','h3')}<p class="sub">청구팀과 부서를 고르면 예산이 보입니다. Select a department.</p>`;
+    $('bal').innerHTML=a?balHtml(a,n,`${esc(a.ko)} 남는 예산`)+(a.share?`<p class="sub" style="margin-top:8px">${esc(cfg.depts.find(x=>x.code===a.share)?.ko||'')}(${esc(a.share)})와 함께 쓰는 예산입니다. Shared budget.</p>`:'')+(a.ready?'':'<p class="red" style="margin-top:10px">이 부서의 담당 팀장이 아직 등록되지 않아 신청할 수 없습니다. No team lead registered.</p>'):`${h('남는 예산','Remaining budget','h3')}<p class="sub">청구팀과 부서를 고르면 예산이 보입니다. Select a department.</p>`;
     $('overbox').hidden=!(a&&n&&a.budget-a.spent-a.held-n<-.004)};
   live();$('form').oninput=live;
   // 첨부 파일: 여러 번 나누어 고를 수 있고 하나씩 지울 수 있습니다.
@@ -237,7 +237,7 @@ async function vNew(){
     if(!n||A.value===filled)A.value=filled=t?t.toFixed(2):'';else if(t&&Math.abs(n-t)>.004)w=` 입력한 금액 ${m(n)}과 영수증 합계 ${m(t)}이 다릅니다.`;
     if(lots.length&&!t)w=' 합계를 읽지 못했으니 금액을 확인해 주세요.';live();return w};
   const scan=async g=>{if(!cfg.ai)return;if(!lots.includes(g))lots.push(g);const id=g.id=uid(),mine=()=>g.id===id&&$('form')&&$('msg');reading++;say('영수증을 읽는 중입니다. 다른 칸을 먼저 적으셔도 됩니다… Reading…');
-    try{const r=await post('scan',{files:await readFiles(g.files)});if(!mine())return;fillIn(g,r.text);g.total=r.total||0;const w=sumUp();if(!busy)say('영수증을 읽어 채웠습니다. 맞는지 확인하고, 어디에 쓴 것인지 적어 주세요.'+w+' Please review.')}
+    try{const r=await Promise.race([post('scan',{files:await readFiles(g.files)}),wait(75000).then(()=>{throw new Error('영수증을 읽는 데 너무 오래 걸립니다. 직접 적어 주세요. Reading timed out')})]);if(!mine())return;fillIn(g,r.text);g.total=r.total||0;const w=sumUp();if(!busy)say('영수증을 읽어 채웠습니다. 맞는지 확인하고, 어디에 쓴 것인지 적어 주세요.'+w+' Please review.')}
     catch(x){if(!mine())return;fillIn(g,'');g.total=0;sumUp();if(!busy)say(x.message,1)}finally{reading--}};
   // 이름으로 교인 명부의 영어 이름과 이메일(일부 가림)을 찾아 채웁니다.
   let nameT,asked=null;const mail=$('claimant_email');mail.addEventListener('input',()=>{mail.dataset.own='1';$('mh').textContent=''});
@@ -299,7 +299,7 @@ async function vApprove(){
   const r=await jsonp('approval',{token});testBar(r.test);if(tab!=='approve')return;
   main.innerHTML=`<div class="two fit"><section>${h(r.stage==='dept'?'부서 승인':'최종 승인',r.stage==='dept'?'Department Approval':'Final Approval')}<p class="sub">${esc(r.req_id)} · ${esc(r.created_at)}</p><p class="big" style="margin-top:4px">${m(r.amount)}</p>${info(r)}
   <div class="row">${r.receipts.map((_,i)=>`<button type="button" class="rcb" data-rc="${i}">영수증 ${i+1} 보기 <small>Receipt</small></button>`).join('')}</div>
-  <h3 style="margin-top:16px">서명 기록 <small>Signatures</small></h3><div class="row" style="align-items:start">${r.signs.map(s=>`<div><img alt="서명 Signature" src="${esc(s.image)}" style="height:52px;background:#fff;border:1px solid var(--line);border-radius:6px;display:block"><p class="sub" style="font-size:13px">${{claimant:'청구인',dept:'부서위원장',final:esc(r.final_role)}[s.stage]} ${esc(s.name)}<br>${esc(s.at)}</p>${s.valid?'':'<b class="red">서명 후 내용이 바뀜 Content changed</b>'}</div>`).join('')}</div></section>
+  <h3 style="margin-top:16px">서명 기록 <small>Signatures</small></h3><div class="row" style="align-items:start">${r.signs.map(s=>`<div><img alt="서명 Signature" src="${esc(s.image)}" style="height:52px;background:#fff;border:1px solid var(--line);border-radius:6px;display:block"><p class="sub" style="font-size:13px">${{claimant:'청구인',dept:esc(r.dept_role||'담당 팀장'),final:esc(r.final_role)}[s.stage]} ${esc(s.name)}<br>${esc(s.at)}</p>${s.valid?'':'<b class="red">서명 후 내용이 바뀜 Content changed</b>'}</div>`).join('')}</div></section>
   <div><aside class="bal">${balHtml(r.balance,r.open?r.amount:0,'남는 예산')}</aside><section style="margin-top:16px">
   ${r.open?`${h(`${esc(r.approver)}님의 결정`,RE[r.role]||'','h3')}<div class="row" style="align-items:end">${sigHtml('s2','승인 서명','Approval signature')}</div><p id="msg" class="msg" role="status"></p><button class="p" id="ok">서명하고 승인 <small>Sign & Approve</small></button>
   <div class="row"><label><span>반려 사유 <small>Reason for returning</small></span><input id="why"></label><button id="no">반려 <small>Return</small></button></div><p class="sub" style="margin-top:8px;font-size:13px">승인하면 전자 서명으로 기록됩니다. Recorded as an e-signature.</p>`:`<h2>처리된 신청입니다: ${st(r.status)}</h2>${r.reject_reason?`<p>${esc(r.reject_reason)}</p>`:''}<p class="sub">이 신청에 대해 더 하실 일은 없습니다. No action needed.</p>`}${r.open?'':'<p id="msg" class="msg" role="status"></p>'}</section></div></div>`;
@@ -375,7 +375,7 @@ async function vForm(id){const r=await jsonp('form',{pin,id});if(tab!=='acct')re
   <table><tr>${k('청구부서','Department')}<td colspan="2" class="bg">${esc(r.ko)} ${esc(r.en)}</td>${k('청구금액','Amount')}<td colspan="2" class="bg">${m(r.amount)}</td></tr><tr>${k('PAY To','지급 대상')}<td colspan="2" class="bg">${esc(r.pay_to)}</td>${k('청구인 및 서명','Claimant & Signature')}<td colspan="2">${box(s('claimant'))}</td></tr>
   <tr><td colspan="6"><div class="ds${r.description.length>250?' lg':''}"><span style="font-size:13px">청구내역 <small>Description</small></span><div>${esc(r.description)}${r.over_reason?`<p>예산 초과 사유 Over budget: ${esc(r.over_reason)}</p>`:''}${r.no_receipt?`<p>영수증 없음 No receipt: ${esc(r.no_receipt)}</p>`:''}</div></div></td></tr>
   <tr>${k('수표번호','Check No.')}<td class="bg v">${esc(r.check_no)}</td>${k('지불금액','Paid')}<td class="bg v">${r.paid_amount?m(r.paid_amount):''}</td>${k('MEMO','메모')}<td class="bg v">${esc(r.memo)}</td></tr>
-  <tr>${k('부서위원장','Dept. Chair')}<td>${box(dept)}</td>${k(esc(r.final_role),RE[r.final_role]||'')}<td>${box(s('final'))}</td>${k('회계CODE','Account')}<td class="bg v">${esc(r.sub||r.code)}</td></tr></table>
+  <tr>${k(esc(r.dept_role||'담당 팀장'),RE[r.dept_role])}<td>${box(dept)}</td>${k(esc(r.final_role),RE[r.final_role]||'')}<td>${box(s('final'))}</td>${k('회계CODE','Account')}<td class="bg v">${esc(r.sub||r.code)}</td></tr></table>
   <p style="font-size:12px;margin-top:8px">상태 Status: ${esc(r.status)} ${EN[r.status]||''}${r.signs.every(x=>x.valid)?'':' · <b>서명 후 내용이 바뀌었습니다 Content changed after signing</b>'}</p></div>
   </div>`;
   if(!D.open)D.showModal();D.scrollTop=0;if(due)$('c'+r.req_id).focus();const pd=$('p'+r.req_id);if(pd)pd.onchange=()=>{if(num(pd.value))pd.value=m(num(pd.value))};const sl=$('s'+r.req_id);if(sl)sl.onchange=()=>{$('nl').hidden=sl.value!=='NEW';if(sl.value==='NEW')$('nn').select()};$('dx').onclick=closeForm;if($('pr'))$('pr').onclick=()=>print();
@@ -422,10 +422,10 @@ async function vIncome(month,date,note){
     const r=await post('saveIncome',{pin,date,base,by:$('iby').value.trim(),note:$('inote').value.trim(),items:F2.map(x=>[x.dataset.c,num(x.value)])});await vIncome(R.month,date,`${date} 합계 ${m(r.total)} 저장했습니다. Saved.`)})};
   let sure=0;if($('idel'))$('idel').onclick=()=>{if(!sure){sure=1;$('idel').innerHTML='정말 삭제 <small>Confirm delete</small>';return}act($('idel'),async()=>{await post('saveIncome',{pin,date,base,by:$('iby').value.trim()||old.by,remove:true});await vIncome(R.month,date,date+' 집계를 삭제했습니다. Deleted.')})}}
 
-/* ── 예산: 수정은 재정위원장만 ── */
-function askBudget(){main.innerHTML=`${h('예산','Budget')}<div class="g" style="max-width:760px;margin-top:20px"><form id="bf1" class="bal"><h3>재정위원장 <small>Finance Chair</small></h3><p class="sub">예산을 보고 수정합니다. 등록된 이메일로 인증번호를 보냅니다. View and edit.</p><div class="row"><button type="button" class="p" id="bc">인증번호 받기 <small>Send code</small></button></div><label id="bl" style="margin-top:12px" hidden><span>인증번호 <small>6-digit code</small></span><input id="bcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><div class="row"><button class="p" id="bo" hidden>확인 <small>Verify</small></button></div></form>
+/* ── 예산: 수정은 재정팀장과 관리자만 ── */
+function askBudget(){main.innerHTML=`${h('예산','Budget')}<div class="g" style="max-width:760px;margin-top:20px"><form id="bf1" class="bal"><h3>재정팀장·관리자 <small>Finance Lead / Admin</small></h3><p class="sub">예산을 보고 수정합니다. 재정팀장과 관리자의 이메일로 인증번호를 보냅니다. View and edit.</p><div class="row"><button type="button" class="p" id="bc">인증번호 받기 <small>Send code</small></button></div><label id="bl" style="margin-top:12px" hidden><span>인증번호 <small>6-digit code</small></span><input id="bcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><div class="row"><button class="p" id="bo" hidden>확인 <small>Verify</small></button></div></form>
   <div class="bal"><h3>회계 <small>Accounting</small></h3><p class="sub">예산 현황을 보기만 합니다. View only.</p><div class="row"><button type="button" id="bp">PIN으로 보기 <small>Use PIN</small></button></div></div></div><p id="msg" class="msg" role="status"></p>`;
-  $('bp').onclick=()=>askPin('budget');$('bc').onclick=()=>act($('bc'),async()=>{const r=await post('chairCode',{});$('bl').hidden=$('bo').hidden=false;$('bcode').focus();say(`${r.name}님의 이메일 ${r.email}로 인증번호를 보냈습니다. 10분 안에 입력해 주세요. Code sent.`)});
+  $('bp').onclick=()=>askPin('budget');$('bc').onclick=()=>act($('bc'),async()=>{const r=await post('chairCode',{});$('bl').hidden=$('bo').hidden=false;$('bcode').focus();say(`${(r.sent||[r]).map(x=>`${x.name}님(${x.email})`).join(', ')}께 인증번호를 보냈습니다. 받은 번호를 10분 안에 입력해 주세요. Code sent.${r.warning?' 보내지 못함: '+r.warning:''}`)});
   $('bf1').onsubmit=e=>{e.preventDefault();if($('bo').hidden)return;act($('bo'),async()=>{chair=(await post('chairLogin',{code:$('bcode').value.trim()})).session;setTimeout(()=>go('budget'))})}}
 async function vBudget(year,note){
   if(!pin&&!chair)return askBudget();const R=await jsonp('budget',{pin,chair,year:year||''});if(tab!=='budget')return;if(!R.canEdit)chair='';
@@ -433,8 +433,8 @@ async function vBudget(year,note){
   const bud=r=>R.canEdit?`<td class="n"><span class="usd"><input class="be" id="b${esc(r.code)}" data-b="${esc(r.code)}" inputmode="decimal" value="${m(r.budget).slice(1)}" aria-label="${esc(r.ko)} 예산 Budget"></span></td>`:`<td class="n">${m(r.budget)}</td>`;
   const one=r=>{const u=cents(r.spent+r.held),l=cents(r.budget-u);return`<tr><td>${esc(r.ko)} <small>${esc(r.en)} ${esc(r.code)}</small></td>${bud(r)}<td class="n">${m(u)}</td><td class="n ${l<0&&r.type!=='수입'?'red':''}">${m(l)}</td><td class="n">${pc(u,r.budget)}</td></tr>`};
   const tot=(n,l,id)=>{const b=sum(l,'budget'),u=cents(sum(l,'spent')+sum(l,'held'));return`<tr class="t"><td>${n}</td><td class="n" id="${id}">${m(b)}</td><td class="n">${m(u)}</td><td class="n">${m(cents(b-u))}</td><td class="n">${pc(u,b)}</td></tr>`};
-  main.innerHTML=`<div class="hd"><div>${h(`${R.year}년 예산`,'Budget')}</div>${R.years.length>1?`<label class="noprint"><span>연도 <small>Year</small></span><select id="by">${R.years.map(y=>`<option ${y===R.year?'selected':''}>${y}</option>`).join('')}</select></label>`:''}</div><p class="sub">${R.canEdit?'재정위원장으로 확인되었습니다. 금액을 고치고 사유를 적어 저장하세요. 1시간 동안 수정할 수 있습니다. Editing enabled.':'보기 전용입니다. 수정은 재정위원장만 할 수 있습니다. View only.'} 사용액에는 승인됐지만 장부에 아직 없는 금액도 들어 있습니다.</p>
-  <div class="row noprint">${R.canEdit?'':'<button id="bch">재정위원장 인증 <small>Finance chair</small></button>'}${window.DEMO?'':'<button id="pr">인쇄 <small>Print</small></button>'}</div>${R.canEdit?'':'<p id="msg" class="msg" role="status"></p>'}
+  main.innerHTML=`<div class="hd"><div>${h(`${R.year}년 예산`,'Budget')}</div>${R.years.length>1?`<label class="noprint"><span>연도 <small>Year</small></span><select id="by">${R.years.map(y=>`<option ${y===R.year?'selected':''}>${y}</option>`).join('')}</select></label>`:''}</div><p class="sub">${R.canEdit?'인증되었습니다. 금액을 고치고 사유를 적어 저장하세요. 1시간 동안 수정할 수 있습니다. Editing enabled.':'보기 전용입니다. 수정은 재정팀장과 관리자만 할 수 있습니다. View only.'} 사용액에는 승인됐지만 장부에 아직 없는 금액도 들어 있습니다.</p>
+  <div class="row noprint">${R.canEdit?'':'<button id="bch">수정 인증 <small>Verify to edit</small></button>'}${window.DEMO?'':'<button id="pr">인쇄 <small>Print</small></button>'}</div>${R.canEdit?'':'<p id="msg" class="msg" role="status"></p>'}
   <div class="scroll"><table><thead><tr><th>계정 <small>Account</small></th><th class="n">예산 <small>Budget</small></th><th class="n">사용·수입 <small>Actual</small></th><th class="n">남음 <small>Left</small></th><th class="n">%</th></tr></thead><tbody>
   <tr class="h"><td colspan="5">수입 <small>Income</small></td></tr>${inc.map(one).join('')}${tot('수입 합계 <small>Total Income</small>',inc,'tinc')}
   ${teams.map((t,i)=>{const l=ex.filter(r=>r.team===t);return`<tr class="h"><td colspan="5">지출 - ${esc(team(t))} <small>${TE[t]||''}</small></td></tr>${l.map(one).join('')}${tot('소계 <small>Subtotal</small>',l,'tt'+i)}`}).join('')}
