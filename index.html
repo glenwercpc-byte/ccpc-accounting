@@ -96,9 +96,9 @@ const num=v=>{const n=Number(String(v).replace(/[$,\s]/g,''));return n>0?Math.ro
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('ccpcfin_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ccpcfin_'+k,JSON.stringify(v))}catch{}}};
 const EN={부서승인대기:'Dept. approval',최종승인대기:'Final approval',지급대기:'To be paid',기록대기:'Awaiting ledger',완료:'Completed',반려:'Returned',취소:'Cancelled'};
-const RE=new Proxy({총무팀장:'General Affairs Lead',예배팀장:'Worship Lead',선교팀장:'Missions Lead',학교교육팀장:'School Education Lead',봉사팀장:'Service Lead',관리팀장:'Maintenance Lead',재정팀장:'Finance Lead',장례위원장:'Funeral Committee Chair',교육담당목사:'Education Pastor'},{get:(o,k)=>o[k]||'Team Lead'});
+const RE=new Proxy({총무팀장:'General Affairs Lead',예배팀장:'Worship Lead',선교팀장:'Missions Lead',찬양팀장:'Music Lead',교육팀장:'Education Lead',봉사팀장:'Service Lead',관리팀장:'Maintenance Lead',재정팀장:'Finance Lead',장례위원장:'Funeral Committee Chair',교육담당목사:'Education Pastor'},{get:(o,k)=>o[k]||'Team Lead'});
 // 팀 순서와 이름. 왼쪽 값이 "계정 Accounts" 탭의 team 열에 적는 값입니다.
-const TM=[['총무','총무팀','General Affairs'],['예배','예배팀','Worship'],['선교','선교팀','Missions'],['학교교육','학교교육팀','School Education'],['봉사','봉사팀','Service'],['관리','관리팀','Maintenance'],['재정','재정팀','Finance'],['목회실','목회실','Pastoral Office'],['장례','장례위원회','Funeral Committee'],['기타','기타','Other']],TE=Object.fromEntries(TM.map(t=>[t[0],t[2]]));
+const TM=[['총무','총무팀','General Affairs'],['예배','예배팀','Worship'],['찬양','찬양팀','Music'],['선교','선교팀','Missions'],['봉사','봉사팀','Service'],['교육','교육팀','Education'],['장년교육','장년교육팀','Adult Education'],['EM','EM팀','English Ministry'],['관리','관리팀','Maintenance'],['재정','재정팀','Finance'],['장례','장례팀','Funeral'],['기타','기타','Other']],TE=Object.fromEntries(TM.map(t=>[t[0],t[2]]));
 const st=s=>`${esc(s)} <small>${EN[s]||''}</small>`,team=t=>TM.find(x=>x[0]===t)?.[1]||t,teamsOf=l=>{const s=new Set(l.map(r=>r.team));return[...TM.map(t=>t[0]).filter(t=>s.has(t)),...[...s].filter(t=>!TE[t])]};
 const h=(a,b,t='h2')=>`<${t}>${a} <small>${b}</small></${t}>`;
 
@@ -214,7 +214,7 @@ async function vNew(){
   <label class="f" id="nrb" hidden><span>영수증이 없는 사유 <small>Reason for no receipt</small></span><input id="no_receipt" maxlength="300" placeholder="예: 상회비라 영수증이 나오지 않습니다"></label></div>
   <p id="msg" class="msg" role="status"></p><div class="row" style="margin-top:0;align-items:center"><button class="p" id="send">서명하고 보내기 <small>Sign & Submit</small></button><span class="sub" style="flex:1 1 220px">보내면 전자 서명으로 기록됩니다. Recorded as an e-signature.</span></div></form>
   <div><aside class="bal" id="bal" aria-live="polite"></aside><section id="mine" style="margin-top:18px"></section></div></div>`;
-  // 팀을 고르면 그 팀의 부서만 나옵니다. 부서가 하나면 바로 선택되고, 장례위원회는 산하 부서가 없습니다.
+  // 팀을 고르면 그 팀의 부서만 나옵니다. 부서가 하나면 바로 선택됩니다.
   const fill=()=>{const t=$('team').value,l=cfg.depts.filter(a=>a.team===t),s=$('code'),none=l.length===1&&l[0].ko===team(t);
     s.innerHTML=(l.length===1?'':`<option value="">${t?'부서를 선택하세요 Select':'팀을 먼저 선택하세요'}</option>`)+l.map(a=>`<option value="${esc(a.code)}">${none?'산하 부서 없음':esc(a.ko)+' '+esc(a.en)} (${esc(a.code)})</option>`).join('');s.disabled=!l.length||none};
   $('team').value=cfg.depts.find(a=>a.code===d.code)?.team||'';fill();$('team').onchange=()=>{fill();live()};
